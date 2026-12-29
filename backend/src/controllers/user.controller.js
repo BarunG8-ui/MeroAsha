@@ -87,14 +87,24 @@ const updateUserRole = async (req, res, next) => {
     const allowedRoles = [
       "PATIENT",
       "DOCTOR",
-      "NURSE",
       "RECEPTION",
       "LAB_STAFF",
+      "LAB_ASSISTANT",
+      "LAB_TECHNICIAN",
+      "PATHOLOGIST",
       "PHARMACIST",
       "BLOOD_BANK_STAFF",
       "EMERGENCY_STAFF",
       "ADMIN"
     ];
+
+    if (role === "NURSE") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Nurse accounts must be created through Nurse Management with a department assignment."
+      });
+    }
 
     if (!allowedRoles.includes(role)) {
       return res.status(400).json({
@@ -112,11 +122,19 @@ const updateUserRole = async (req, res, next) => {
       });
     }
 
+    if (user.role === "NURSE") {
+      return res.status(400).json({
+        success: false,
+        message:
+          "A Nurse role cannot be changed through User Management. Use the dedicated Nurse Management workflow."
+      });
+    }
+
     user.role = role;
 
     await user.save();
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: "User role updated successfully",
       user: {

@@ -1,35 +1,200 @@
+
 const mongoose = require("mongoose");
 
 const Consultation = require("../models/Consultation");
 const Appointment = require("../models/Appointment");
 const Patient = require("../models/Patient");
-
+const Doctor = require("../models/Doctor");
 
 // ============================================================
-// GENERATE CONSULTATION ID
+// GENERATE UNIQUE CONSULTATION ID
 // ============================================================
 
 const generateConsultationId = async () => {
-  let consultationId;
-  let exists = true;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const consultationId = `CON-${Math.floor(
+      100000 + Math.random() * 900000
+    )}`;
 
-  while (exists) {
-    const randomNumber =
-      Math.floor(100000 + Math.random() * 900000);
+    const exists = await Consultation.exists({ consultationId });
 
-    consultationId = `CON-${randomNumber}`;
+    if (!exists) return consultationId;
+  }
 
-    exists = await Consultation.findOne({
-      consultationId,
+  throw new Error("Unable to generate a unique consultation ID.");
+};
+
+// ============================================================
+// HELPER FUNCTIONS
+// ============================================================
+
+const normalizeText = (value) =>
+  value === undefined || value === null
+    ? undefined
+    : String(value).trim();
+
+const numberOrNull = (value, fieldName) => {
+  if (value === undefined || value === null || value === "") {
+    return null;
+  }
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number) || number < 0) {
+    throw new Error(
+      `${fieldName} must be a valid non-negative number.`
+    );
+  }
+
+  return number;
+};
+
+const normalizeVitalSigns = (input = {}) => ({
+  bloodPressure: String(input.bloodPressure ?? "").trim(),
+  temperature: numberOrNull(input.temperature, "Temperature"),
+  heartRate: numberOrNull(input.heartRate, "Heart rate"),
+  respiratoryRate: numberOrNull(
+    input.respiratoryRate,
+    "Respiratory rate"
+  ),
+  oxygenSaturation: numberOrNull(
+    input.oxygenSaturation,
+    "Oxygen saturation"
+  ),
+  weight: numberOrNull(input.weight, "Weight"),
+  height: numberOrNull(input.height, "Height"),
+});
+
+// ============================================================
+// POPULATE CONSULTATION DETAILS
+// ============================================================
+
+const populateConsultation = (query) =>
+  query
+    .populate(
+      "patientId",
+      "patientId dateOfBirth gender bloodGroup phone address allergies chronicConditions"
+    )
+    .populate({
+      path: "doctorId",
+      select:
+        "doctorId specialization qualification consultationFee userId",
+      populate: {
+        path: "userId",
+        select: "name fullName firstName lastName email phone",
+      },
+    })
+    .populate("departmentId", "name code location floor")
+    .populate(
+      "appointmentId",
+      "appointmentId appointmentDate timeSlot reason notes status"
+    );
+
+// ============================================================
+// FIND APPOINTMENT BY MONGODB ID OR PUBLIC APPOINTMENT ID
+// ============================================================
+
+const findAppointmentByIdentifier = async (identifier) => {
+  if (identifier === undefined || identifier === null) {
+    return null;
+  }
+
+  const value = String(identifier).trim();
+
+  if (!value) return null;
+
+  if (mongoose.isValidObjectId(value)) {
+    const appointment = await Appointment.findById(value);
+
+    if (appointment) return appointment;
+  }
+
+  return Appointment.findOne({ appointmentId: value });
+};
+
+// ============================================================
+// ERROR HANDLER
+// ============================================================
+
+const sendError = (res, error, next) => {
+  if (
+    error.message &&
+    /must be a valid non-negative number/.test(error.message)
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: error.message,
     });
   }
 
-  return consultationId;
+  return next(error);
 };
 
+// ============================================================
+// CONSULTATION ACCESS CONTROL
+//
+// ADMIN: Can view all consultations.
+// DOCTOR: Can view consultations assigned to them.
+// PATIENT: Can view only their own consultations.
+// OTHER ROLES: Access denied.
+// ============================================================
+
+const canViewConsultation = async (req, consultation, res) => {
+  const role = String(req.user?.role || "").toUpperCase();
+  const userId = req.user?._id || req.user?.userId;
+
+  if (!userId) {
+    res.status(401).json({
+      success: false,
+      message: "Authentication required.",
+    });
+
+    return false;
+  }
+
+  if (role === "ADMIN") {
+    return true;
+  }
+
+  if (role === "PATIENT") {
+    const patient = await Patient.findOne({
+      userId,
+      active: true,
+    });
+
+    if (
+      patient &&
+      String(consultation.patientId) === String(patient._id)
+    ) {
+      return true;
+    }
+  }
+
+  if (role === "DOCTOR") {
+    const doctor = await Doctor.findOne({
+      userId,
+      active: true,
+    });
+
+    if (
+      doctor &&
+      String(consultation.doctorId) === String(doctor._id)
+    ) {
+      return true;
+    }
+  }
+
+  res.status(403).json({
+    success: false,
+    message: "You are not authorized to view this consultation.",
+  });
+
+  return false;
+};
 
 // ============================================================
-// CREATE CONSULTATION
+// CREATE / START CONSULTATION
+// POST /api/consultations
 // ============================================================
 
 const createConsultation = async (req, res, next) => {
@@ -40,547 +205,432 @@ const createConsultation = async (req, res, next) => {
       diagnosis,
       clinicalNotes,
       treatmentPlan,
-      vitals,
     } = req.body;
 
     if (!appointmentId) {
       return res.status(400).json({
         success: false,
-        message: "Appointment ID is required",
+        message: "Appointment ID is required.",
       });
     }
 
-    if (!mongoose.Types.ObjectId.isValid(appointmentId)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid appointment ID",
-      });
-    }
-
-    const appointment = await Appointment.findById(
+    const appointment = await findAppointmentByIdentifier(
       appointmentId
     );
 
     if (!appointment) {
       return res.status(404).json({
         success: false,
-        message: "Appointment not found",
+        message: "Appointment not found.",
       });
     }
 
-    if (appointment.status === "CANCELLED") {
+    if (
+      ["CANCELLED", "COMPLETED", "NO_SHOW"].includes(
+        appointment.status
+      )
+    ) {
       return res.status(400).json({
         success: false,
         message:
-          "Cancelled appointment cannot start consultation",
+          "A cancelled, completed, or missed appointment cannot start a consultation.",
       });
     }
 
-    if (appointment.status === "COMPLETED") {
-      return res.status(400).json({
-        success: false,
-        message: "Appointment is already completed",
+    // A doctor can only create a consultation for their own appointment.
+    if (String(req.user?.role).toUpperCase() === "DOCTOR") {
+      const userId = req.user?._id || req.user?.userId;
+
+      const doctor = await Doctor.findOne({
+        userId,
+        active: true,
+      });
+
+      if (
+        !doctor ||
+        String(appointment.doctorId) !== String(doctor._id)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "You are not authorized to consult this appointment.",
+        });
+      }
+    }
+
+    const existing = await Consultation.findOne({
+      appointmentId: appointment._id,
+    });
+
+    if (existing) {
+      return res.status(200).json({
+        success: true,
+        message: "An existing consultation was loaded.",
+        consultation: await populateConsultation(
+          Consultation.findById(existing._id)
+        ),
       });
     }
 
-    const existingConsultation =
-      await Consultation.findOne({
-        appointmentId: appointment._id,
-      });
+    const vitalSigns = normalizeVitalSigns(
+      req.body.vitals ?? req.body.vitalSigns ?? {}
+    );
 
-    if (existingConsultation) {
-      return res.status(409).json({
-        success: false,
-        message:
-          "Consultation already exists for this appointment",
-        consultation: existingConsultation,
-      });
-    }
+    const consultation = await Consultation.create({
+      consultationId: await generateConsultationId(),
+      appointmentId: appointment._id,
+      patientId: appointment.patientId,
+      doctorId: appointment.doctorId,
+      departmentId: appointment.departmentId,
+      symptoms: normalizeText(symptoms) ?? "",
+      diagnosis: normalizeText(diagnosis) ?? "",
+      clinicalNotes: normalizeText(clinicalNotes) ?? "",
+      treatmentPlan: normalizeText(treatmentPlan) ?? "",
+      vitalSigns,
+      status: "IN_PROGRESS",
+      startedAt: new Date(),
+    });
 
-    const consultationId =
-      await generateConsultationId();
-
-    const consultation =
-      await Consultation.create({
-        consultationId,
-
-        appointmentId: appointment._id,
-
-        patientId: appointment.patientId,
-
-        doctorId: appointment.doctorId,
-
-        departmentId: appointment.departmentId,
-
-        symptoms: symptoms?.trim() || "",
-
-        diagnosis: diagnosis?.trim() || "",
-
-        clinicalNotes:
-          clinicalNotes?.trim() || "",
-
-        treatmentPlan:
-          treatmentPlan?.trim() || "",
-
-        vitals: vitals || {},
-
-        status: "IN_PROGRESS",
-
-        startedAt: new Date(),
-
-        createdBy: req.user._id,
-      });
-
-    appointment.status =
-      "IN_CONSULTATION";
-
-    appointment.consultationStartedAt =
-      new Date();
+    appointment.status = "IN_CONSULTATION";
+    appointment.consultationStartedAt = new Date();
 
     await appointment.save();
 
-    const populatedConsultation =
-      await Consultation.findById(
-        consultation._id
-      )
-        .populate(
-          "patientId",
-          "patientId dateOfBirth gender bloodGroup phone"
-        )
-        .populate({
-          path: "doctorId",
-          select:
-            "doctorId specialization qualification consultationFee userId",
-          populate: {
-            path: "userId",
-            select: "name email phone",
-          },
-        })
-        .populate(
-          "departmentId",
-          "name code location floor"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot status"
-        );
-
     return res.status(201).json({
       success: true,
-      message:
-        "Consultation started successfully",
-      consultation: populatedConsultation,
+      message: "Consultation started and saved successfully.",
+      consultation: await populateConsultation(
+        Consultation.findById(consultation._id)
+      ),
     });
   } catch (error) {
-    next(error);
+    return sendError(res, error, next);
   }
 };
-
 
 // ============================================================
 // GET CONSULTATION BY APPOINTMENT
-// ============================================================
-// NEW MODULE
-// Used by Doctor Consultation frontend
+// GET /api/consultations/by-appointment/:appointmentId
 // ============================================================
 
-const getConsultationByAppointment = async (
-  req,
-  res,
-  next
-) => {
+const getConsultationByAppointment = async (req, res, next) => {
   try {
-    const { appointmentId } = req.params;
+    const appointment = await findAppointmentByIdentifier(
+      req.params.appointmentId
+    );
 
-    if (!appointmentId) {
-      return res.status(400).json({
+    if (!appointment) {
+      return res.status(404).json({
         success: false,
-        message: "Appointment ID is required",
+        message: "Appointment not found.",
       });
     }
 
-    if (
-      !mongoose.Types.ObjectId.isValid(
-        appointmentId
-      )
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid appointment ID",
-      });
-    }
-
-    const consultation =
-      await Consultation.findOne({
-        appointmentId,
-      })
-        .populate(
-          "patientId",
-          "patientId dateOfBirth gender bloodGroup phone address allergies chronicConditions"
-        )
-        .populate({
-          path: "doctorId",
-          select:
-            "doctorId specialization qualification consultationFee userId",
-          populate: {
-            path: "userId",
-            select: "name email phone",
-          },
-        })
-        .populate(
-          "departmentId",
-          "name code location floor"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot reason notes status"
-        );
+    const consultation = await Consultation.findOne({
+      appointmentId: appointment._id,
+    });
 
     if (!consultation) {
       return res.status(404).json({
         success: false,
-        message: "Consultation not found",
+        message: "Consultation not found.",
       });
     }
+
+    const authorized = await canViewConsultation(
+      req,
+      consultation,
+      res
+    );
+
+    if (!authorized) return;
+
+    const populatedConsultation = await populateConsultation(
+      Consultation.findById(consultation._id)
+    );
 
     return res.status(200).json({
       success: true,
-      consultation,
+      consultation: populatedConsultation,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
 // ============================================================
-// GET CONSULTATION BY ID
+// GET CONSULTATION BY MONGODB CONSULTATION ID
+// GET /api/consultations/:id
 // ============================================================
 
-const getConsultationById = async (
-  req,
-  res,
-  next
-) => {
+const getConsultationById = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid consultation ID",
+        message: "Invalid consultation ID.",
       });
     }
 
-    const consultation =
-      await Consultation.findById(id)
-        .populate(
-          "patientId",
-          "patientId dateOfBirth gender bloodGroup phone"
-        )
-        .populate({
-          path: "doctorId",
-          select:
-            "doctorId specialization qualification consultationFee userId",
-          populate: {
-            path: "userId",
-            select: "name email phone",
-          },
-        })
-        .populate(
-          "departmentId",
-          "name code location floor"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot status"
-        );
+    const consultation = await Consultation.findById(id);
 
     if (!consultation) {
       return res.status(404).json({
         success: false,
-        message: "Consultation not found",
+        message: "Consultation not found.",
       });
     }
 
-    return res.json({
-      success: true,
+    const authorized = await canViewConsultation(
+      req,
       consultation,
+      res
+    );
+
+    if (!authorized) return;
+
+    const populatedConsultation = await populateConsultation(
+      Consultation.findById(id)
+    );
+
+    return res.status(200).json({
+      success: true,
+      consultation: populatedConsultation,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
-
 
 // ============================================================
 // UPDATE CONSULTATION
+// PATCH /api/consultations/:id
 // ============================================================
 
-const updateConsultation = async (
-  req,
-  res,
-  next
-) => {
+const updateConsultation = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid consultation ID",
+        message: "Invalid consultation ID.",
       });
     }
 
-    const {
-      symptoms,
-      diagnosis,
-      clinicalNotes,
-      treatmentPlan,
-      vitals,
-    } = req.body;
-
-    const consultation =
-      await Consultation.findById(id);
+    const consultation = await Consultation.findById(id);
 
     if (!consultation) {
       return res.status(404).json({
         success: false,
-        message: "Consultation not found",
+        message: "Consultation not found.",
       });
     }
 
-    if (
-      consultation.status === "COMPLETED"
-    ) {
+    if (consultation.status !== "IN_PROGRESS") {
       return res.status(400).json({
         success: false,
-        message:
-          "Completed consultation cannot be modified",
+        message: "Only an in-progress consultation can be modified.",
       });
     }
 
-    if (symptoms !== undefined) {
-      consultation.symptoms =
-        symptoms.trim();
+    // Prevent doctors from modifying another doctor's consultation.
+    if (String(req.user?.role).toUpperCase() === "DOCTOR") {
+      const userId = req.user?._id || req.user?.userId;
+
+      const doctor = await Doctor.findOne({
+        userId,
+        active: true,
+      });
+
+      if (
+        !doctor ||
+        String(consultation.doctorId) !== String(doctor._id)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "You are not authorized to update this consultation.",
+        });
+      }
     }
 
-    if (diagnosis !== undefined) {
-      consultation.diagnosis =
-        diagnosis.trim();
+    for (const field of [
+      "symptoms",
+      "diagnosis",
+      "clinicalNotes",
+      "treatmentPlan",
+    ]) {
+      if (req.body[field] !== undefined) {
+        consultation[field] = normalizeText(req.body[field]) ?? "";
+      }
     }
 
-    if (clinicalNotes !== undefined) {
-      consultation.clinicalNotes =
-        clinicalNotes.trim();
-    }
+    const incomingVitals = req.body.vitalSigns ?? req.body.vitals;
 
-    if (treatmentPlan !== undefined) {
-      consultation.treatmentPlan =
-        treatmentPlan.trim();
-    }
+    if (incomingVitals !== undefined) {
+      const existingVitals =
+        consultation.vitalSigns?.toObject?.() ||
+        consultation.vitalSigns ||
+        {};
 
-    if (vitals !== undefined) {
-      consultation.vitals = {
-        ...consultation.vitals?.toObject?.(),
-        ...vitals,
-      };
+      consultation.vitalSigns = normalizeVitalSigns({
+        ...existingVitals,
+        ...incomingVitals,
+      });
     }
-
-    consultation.updatedBy =
-      req.user._id;
 
     await consultation.save();
 
-    const updatedConsultation =
-      await Consultation.findById(
-        consultation._id
-      )
-        .populate(
-          "patientId",
-          "patientId dateOfBirth gender bloodGroup phone"
-        )
-        .populate({
-          path: "doctorId",
-          select:
-            "doctorId specialization qualification consultationFee userId",
-          populate: {
-            path: "userId",
-            select: "name email phone",
-          },
-        })
-        .populate(
-          "departmentId",
-          "name code location floor"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot status"
-        );
-
-    return res.json({
+    return res.status(200).json({
       success: true,
-      message:
-        "Consultation updated successfully",
-      consultation: updatedConsultation,
+      message: "Consultation updated successfully.",
+      consultation: await populateConsultation(
+        Consultation.findById(consultation._id)
+      ),
     });
   } catch (error) {
-    next(error);
+    return sendError(res, error, next);
   }
 };
 
-
 // ============================================================
 // COMPLETE CONSULTATION
+// PATCH /api/consultations/:id/complete
 // ============================================================
 
-const completeConsultation = async (
-  req,
-  res,
-  next
-) => {
+const completeConsultation = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!mongoose.isValidObjectId(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid consultation ID",
+        message: "Invalid consultation ID.",
       });
     }
 
-    const consultation =
-      await Consultation.findById(id);
+    const consultation = await Consultation.findById(id);
 
     if (!consultation) {
       return res.status(404).json({
         success: false,
-        message: "Consultation not found",
+        message: "Consultation not found.",
       });
     }
 
-    if (
-      consultation.status === "COMPLETED"
-    ) {
+    if (consultation.status === "COMPLETED") {
       return res.status(400).json({
         success: false,
-        message:
-          "Consultation is already completed",
+        message: "Consultation is already completed.",
       });
+    }
+
+    if (consultation.status === "CANCELLED") {
+      return res.status(400).json({
+        success: false,
+        message: "A cancelled consultation cannot be completed.",
+      });
+    }
+
+    // Doctors can complete only their assigned consultations.
+    if (String(req.user?.role).toUpperCase() === "DOCTOR") {
+      const userId = req.user?._id || req.user?.userId;
+
+      const doctor = await Doctor.findOne({
+        userId,
+        active: true,
+      });
+
+      if (
+        !doctor ||
+        String(consultation.doctorId) !== String(doctor._id)
+      ) {
+        return res.status(403).json({
+          success: false,
+          message:
+            "You are not authorized to complete this consultation.",
+        });
+      }
     }
 
     consultation.status = "COMPLETED";
-
-    consultation.completedAt =
-      new Date();
-
-    consultation.updatedBy =
-      req.user._id;
+    consultation.completedAt = new Date();
 
     await consultation.save();
 
-    const appointment =
-      await Appointment.findById(
-        consultation.appointmentId
-      );
+    const appointment = await Appointment.findById(
+      consultation.appointmentId
+    );
 
     if (appointment) {
-      appointment.status =
-        "COMPLETED";
-
-      appointment.completedAt =
-        new Date();
+      appointment.status = "COMPLETED";
+      appointment.completedAt = new Date();
 
       await appointment.save();
     }
 
-    return res.json({
+    return res.status(200).json({
       success: true,
-      message:
-        "Consultation completed successfully",
-      consultation,
+      message: "Consultation completed successfully.",
+      consultation: await populateConsultation(
+        Consultation.findById(consultation._id)
+      ),
       appointment,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
 // ============================================================
-// GET PATIENT CONSULTATIONS
+// PATIENT CONSULTATION HISTORY
+// GET /api/consultations/my
 // ============================================================
 
-const getPatientConsultations = async (
-  req,
-  res,
-  next
-) => {
+const getPatientConsultations = async (req, res, next) => {
   try {
-    const patient =
-      await Patient.findOne({
-        userId: req.user._id,
-        active: true,
-      });
+    const userId = req.user?.userId || req.user?._id;
+
+    const patient = await Patient.findOne({
+      userId,
+      active: true,
+    });
 
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "Patient profile not found",
+        message: "Patient profile not found.",
       });
     }
 
-    const consultations =
-      await Consultation.find({
+    const consultations = await populateConsultation(
+      Consultation.find({
         patientId: patient._id,
-      })
-        .populate({
-          path: "doctorId",
-          select:
-            "doctorId specialization qualification consultationFee userId",
-          populate: {
-            path: "userId",
-            select: "name email phone",
-          },
-        })
-        .populate(
-          "departmentId",
-          "name code"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot status"
-        )
-        .sort({
-          createdAt: -1,
-        });
+      }).sort({ createdAt: -1 })
+    );
 
-    return res.json({
+    return res.status(200).json({
       success: true,
       count: consultations.length,
       consultations,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
 // ============================================================
-// EXPORTS
+// EXPORT CONTROLLERS
 // ============================================================
 
 module.exports = {
   createConsultation,
-
-  // NEW
   getConsultationByAppointment,
-
   getConsultationById,
-
   updateConsultation,
-
   completeConsultation,
-
   getPatientConsultations,
 };

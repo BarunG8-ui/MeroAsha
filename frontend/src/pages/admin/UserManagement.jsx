@@ -196,6 +196,7 @@ function UserManagement() {
                       ? "Deactivate"
                       : "Activate"}
                   </button>
+
                 </td>
               </tr>
             ))}

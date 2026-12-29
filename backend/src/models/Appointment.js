@@ -132,6 +132,49 @@ appointmentSchema.index({
   appointmentDate: 1,
 });
 
+// Only appointments that actively occupy a slot are unique.
+const ACTIVE_SLOT_STATUSES = [
+  "BOOKED",
+  "CONFIRMED",
+  "CHECKED_IN",
+  "IN_CONSULTATION",
+  "COMPLETED",
+];
+
+// Prevent two appointments from occupying the same doctor slot.
+appointmentSchema.index(
+  {
+    doctorId: 1,
+    appointmentDate: 1,
+    timeSlot: 1,
+  },
+  {
+    unique: true,
+    name: "uniq_active_doctor_date_slot",
+    partialFilterExpression: {
+      active: true,
+      status: { $in: ACTIVE_SLOT_STATUSES },
+    },
+  }
+);
+
+// Prevent a patient from booking two appointments at the same time.
+appointmentSchema.index(
+  {
+    patientId: 1,
+    appointmentDate: 1,
+    timeSlot: 1,
+  },
+  {
+    unique: true,
+    name: "uniq_active_patient_date_slot",
+    partialFilterExpression: {
+      active: true,
+      status: { $in: ACTIVE_SLOT_STATUSES },
+    },
+  }
+);
+
 module.exports = mongoose.model(
   "Appointment",
   appointmentSchema

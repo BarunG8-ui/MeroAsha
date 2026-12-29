@@ -31,6 +31,11 @@ const sendAppointmentConfirmationEmail = async ({
   patientName,
   appointment,
 }) => {
+  // Never send real emails during automated integration tests.
+  if (process.env.NODE_ENV === "test") {
+    return { skipped: true, reason: "Email disabled in test environment" };
+  }
+
   if (!patientEmail) {
     throw new Error("Patient email address is missing");
   }

@@ -1,5 +1,7 @@
+
 const BloodRequest = require("../models/BloodRequest");
 const Patient = require("../models/Patient");
+const emitReportsUpdated = require("../utils/reportEvents");
 
 const generateRequestId = () => {
   return `BRQ-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -58,6 +60,9 @@ const createBloodRequest = async (req, res, next) => {
       status: "REQUESTED",
       remarks: remarks || "",
     });
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "BloodRequest", "created");
 
     const populatedRequest = await BloodRequest.findById(request._id)
       .populate("patientId", "patientId userId dateOfBirth gender bloodGroup")
@@ -219,6 +224,9 @@ const updateBloodRequestStatus = async (req, res, next) => {
     }
 
     await request.save();
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "BloodRequest", "status_updated");
 
     const updatedRequest = await BloodRequest.findById(request._id)
       .populate(

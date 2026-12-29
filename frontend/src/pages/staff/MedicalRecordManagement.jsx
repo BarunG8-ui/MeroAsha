@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from "react";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { apiRequest } from "../../services/api";
 import "./MedicalRecordManagement.css";
 
-const emptyForm = {
+const EMPTY_FORM = {
   allergies: "",
   chronicConditions: "",
   currentMedications: [],
@@ -13,147 +14,193 @@ const emptyForm = {
   importantInformation: "",
 };
 
+const EMPTY_MEDICATION = {
+  name: "",
+  dosage: "",
+  frequency: "",
+  startedAt: "",
+};
+
+const formatDate = (value) => {
+  if (!value) return "-";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "-";
+
+  return date.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const getArrayText = (value) => {
+  if (Array.isArray(value)) {
+    return value.join(", ");
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  return "";
+};
+
+const getPatient = (record) => {
+  if (!record?.patientId) return null;
+
+  return typeof record.patientId === "object"
+    ? record.patientId
+    : null;
+};
+
+const getPatientUser = (record) => {
+  const patient = getPatient(record);
+
+  if (!patient?.userId) return null;
+
+  return typeof patient.userId === "object"
+    ? patient.userId
+    : null;
+};
+
+const getErrorMessage = (error, fallback) =>
+  error?.message || fallback;
+
+const getMedicationDate = (value) => {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return typeof value === "string" ? value.slice(0, 10) : "";
+  }
+
+  return date.toISOString().slice(0, 10);
+};
+
+const normalizeMedication = (medicine = {}) => ({
+  name: medicine.name || "",
+  dosage: medicine.dosage || "",
+  frequency: medicine.frequency || "",
+  startedAt: getMedicationDate(medicine.startedAt),
+});
+
+const recordToForm = (record) => ({
+  allergies: getArrayText(record?.allergies),
+  chronicConditions: getArrayText(record?.chronicConditions),
+  currentMedications: Array.isArray(record?.currentMedications)
+    ? record.currentMedications.map(normalizeMedication)
+    : [],
+  pastMedicalHistory: record?.pastMedicalHistory || "",
+  surgicalHistory: record?.surgicalHistory || "",
+  familyHistory: record?.familyHistory || "",
+  medicalNotes: record?.medicalNotes || "",
+  importantInformation: record?.importantInformation || "",
+});
+
+const splitCommaSeparated = (value) =>
+  value
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
 function MedicalRecordManagement() {
   const [records, setRecords] = useState([]);
   const [selectedRecord, setSelectedRecord] = useState(null);
-
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(EMPTY_FORM);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-
   const [search, setSearch] = useState("");
 
-  /*
-  ============================================================
-  LOAD ALL MEDICAL RECORDS
-  Doctor/Admin only
-  ============================================================
-  */
+  // ==========================================================
+  // LOAD ALL MEDICAL RECORDS
+  // GET /api/medical-records
+  // ==========================================================
 
-  const loadRecords = async () => {
+  const loadRecords = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const response = await apiRequest(
-        "/medical-records"
-      );
+      const response = await apiRequest("/medical-records");
 
-      setRecords(
-        response.medicalRecords || []
-      );
+      const list = Array.isArray(response?.medicalRecords)
+        ? response.medicalRecords
+        : Array.isArray(response?.data?.medicalRecords)
+          ? response.data.medicalRecords
+          : [];
+
+      setRecords(list);
+
+      // Keep the selected record synchronized after reloading.
+      setSelectedRecord((previous) => {
+        if (!previous?._id) return null;
+
+        return (
+          list.find(
+            (record) => String(record._id) === String(previous._id)
+          ) || null
+        );
+      });
     } catch (err) {
       setError(
-        err.message ||
-          "Unable to load medical records."
+        getErrorMessage(err, "Unable to load medical records.")
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadRecords();
-  }, []);
+  }, [loadRecords]);
 
-  /*
-  ============================================================
-  SEARCH
-  ============================================================
-  */
+  // ==========================================================
+  // SEARCH
+  // ==========================================================
 
   const filteredRecords = useMemo(() => {
-    const value = search
-      .trim()
-      .toLowerCase();
+    const query = search.trim().toLowerCase();
 
-    if (!value) {
-      return records;
-    }
+    if (!query) return records;
 
     return records.filter((record) => {
-      const patient =
-        record.patientId;
+      const patient = getPatient(record);
+      const user = getPatientUser(record);
 
-      const user =
-        patient?.userId;
-
-      return (
-        patient?.patientId
-          ?.toLowerCase()
-          .includes(value) ||
-
-        user?.name
-          ?.toLowerCase()
-          .includes(value) ||
-
-        user?.email
-          ?.toLowerCase()
-          .includes(value) ||
-
-        user?.phone
-          ?.toLowerCase()
-          .includes(value)
+      return [
+        patient?.patientId,
+        user?.name,
+        user?.email,
+        user?.phone,
+      ].some((value) =>
+        String(value || "").toLowerCase().includes(query)
       );
     });
   }, [records, search]);
 
-  /*
-  ============================================================
-  SELECT RECORD
-  ============================================================
-  */
+  // ==========================================================
+  // SELECT RECORD
+  // ==========================================================
 
   const selectRecord = (record) => {
     setSelectedRecord(record);
-
-    setForm({
-      allergies: (
-        record.allergies || []
-      ).join(", "),
-
-      chronicConditions: (
-        record.chronicConditions || []
-      ).join(", "),
-
-      currentMedications:
-        record.currentMedications || [],
-
-      pastMedicalHistory:
-        record.pastMedicalHistory || "",
-
-      surgicalHistory:
-        record.surgicalHistory || "",
-
-      familyHistory:
-        record.familyHistory || "",
-
-      medicalNotes:
-        record.medicalNotes || "",
-
-      importantInformation:
-        record.importantInformation || "",
-    });
-
+    setForm(recordToForm(record));
     setError("");
     setSuccess("");
   };
 
-  /*
-  ============================================================
-  FORM CHANGE
-  ============================================================
-  */
+  // ==========================================================
+  // TEXT INPUT CHANGES
+  // ==========================================================
 
   const handleChange = (event) => {
-    const {
-      name,
-      value,
-    } = event.target;
+    const { name, value } = event.target;
 
     setForm((previous) => ({
       ...previous,
@@ -164,222 +211,143 @@ function MedicalRecordManagement() {
     setSuccess("");
   };
 
-  /*
-  ============================================================
-  MEDICATION CHANGE
-  ============================================================
-  */
-
-  const updateMedication = (
-    index,
-    field,
-    value
-  ) => {
-    setForm((previous) => {
-      const medications = [
-        ...previous.currentMedications,
-      ];
-
-      medications[index] = {
-        ...medications[index],
-        [field]: value,
-      };
-
-      return {
-        ...previous,
-        currentMedications:
-          medications,
-      };
-    });
-  };
-
-  /*
-  ============================================================
-  ADD MEDICATION
-  ============================================================
-  */
+  // ==========================================================
+  // MEDICATION EDITING
+  // ==========================================================
 
   const addMedication = () => {
     setForm((previous) => ({
       ...previous,
-
       currentMedications: [
         ...previous.currentMedications,
-
-        {
-          name: "",
-          dosage: "",
-          frequency: "",
-          startedAt: null,
-        },
+        { ...EMPTY_MEDICATION },
       ],
     }));
+
+    setError("");
+    setSuccess("");
   };
 
-  /*
-  ============================================================
-  REMOVE MEDICATION
-  ============================================================
-  */
+  const updateMedication = (index, field, value) => {
+    setForm((previous) => ({
+      ...previous,
+      currentMedications: previous.currentMedications.map(
+        (medicine, medicineIndex) =>
+          medicineIndex === index
+            ? { ...medicine, [field]: value }
+            : medicine
+      ),
+    }));
+
+    setError("");
+    setSuccess("");
+  };
 
   const removeMedication = (index) => {
     setForm((previous) => ({
       ...previous,
-
-      currentMedications:
-        previous.currentMedications.filter(
-          (_, itemIndex) =>
-            itemIndex !== index
-        ),
+      currentMedications: previous.currentMedications.filter(
+        (_, medicineIndex) => medicineIndex !== index
+      ),
     }));
+
+    setError("");
+    setSuccess("");
   };
 
-  /*
-  ============================================================
-  SAVE
-  ============================================================
-  */
+  // ==========================================================
+  // SAVE MEDICAL RECORD
+  // PATCH /api/medical-records/patient/:patientId
+  // ==========================================================
 
   const handleSave = async (event) => {
     event.preventDefault();
 
     if (!selectedRecord) {
+      setError("Select a patient record before saving.");
       return;
     }
+
+    const patient = getPatient(selectedRecord);
+    const patientId = patient?._id;
+
+    if (!patientId) {
+      setError(
+        "The selected record does not contain a valid patient ID."
+      );
+      return;
+    }
+
+    const currentMedications = form.currentMedications
+      .filter((medicine) => medicine.name.trim())
+      .map((medicine) => ({
+        name: medicine.name.trim(),
+        dosage: medicine.dosage.trim(),
+        frequency: medicine.frequency.trim(),
+        startedAt: medicine.startedAt || null,
+      }));
+
+    const payload = {
+      allergies: splitCommaSeparated(form.allergies),
+      chronicConditions: splitCommaSeparated(
+        form.chronicConditions
+      ),
+      currentMedications,
+      pastMedicalHistory: form.pastMedicalHistory.trim(),
+      surgicalHistory: form.surgicalHistory.trim(),
+      familyHistory: form.familyHistory.trim(),
+      medicalNotes: form.medicalNotes.trim(),
+      importantInformation: form.importantInformation.trim(),
+    };
 
     try {
       setSaving(true);
       setError("");
       setSuccess("");
 
-      const patientId =
-        selectedRecord.patientId?._id;
+      const response = await apiRequest(
+        `/medical-records/patient/${patientId}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }
+      );
 
-      if (!patientId) {
+      const updatedRecord =
+        response?.medicalRecord ||
+        response?.data?.medicalRecord;
+
+      if (!updatedRecord?._id) {
         throw new Error(
-          "Patient ID is missing."
+          response?.message ||
+            "The server did not return the updated medical record."
         );
       }
 
-      const allergies = form.allergies
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean);
-
-      const chronicConditions =
-        form.chronicConditions
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean);
-
-      const currentMedications =
-        form.currentMedications
-          .filter(
-            (medicine) =>
-              medicine.name?.trim()
-          )
-          .map((medicine) => ({
-            name:
-              medicine.name?.trim() ||
-              "",
-
-            dosage:
-              medicine.dosage?.trim() ||
-              "",
-
-            frequency:
-              medicine.frequency?.trim() ||
-              "",
-
-            startedAt:
-              medicine.startedAt ||
-              null,
-          }));
-
-      const response =
-        await apiRequest(
-          `/medical-records/patient/${patientId}`,
-          {
-            method: "PATCH",
-
-            body: JSON.stringify({
-              allergies,
-              chronicConditions,
-              currentMedications,
-
-              pastMedicalHistory:
-                form.pastMedicalHistory,
-
-              surgicalHistory:
-                form.surgicalHistory,
-
-              familyHistory:
-                form.familyHistory,
-
-              medicalNotes:
-                form.medicalNotes,
-
-              importantInformation:
-                form.importantInformation,
-            }),
-          }
-        );
-
-      const updatedRecord =
-        response.medicalRecord;
-
-      setSelectedRecord(
-        updatedRecord
-      );
-
       setRecords((previous) =>
         previous.map((record) =>
-          String(record._id) ===
-          String(updatedRecord._id)
+          String(record._id) === String(updatedRecord._id)
             ? updatedRecord
             : record
         )
       );
 
-      setSuccess(
-        "Medical record updated successfully."
-      );
+      setSelectedRecord(updatedRecord);
+      setForm(recordToForm(updatedRecord));
+
+      setSuccess("Medical record updated successfully.");
     } catch (err) {
       setError(
-        err.message ||
-          "Unable to update medical record."
+        getErrorMessage(err, "Unable to update medical record.")
       );
     } finally {
       setSaving(false);
     }
   };
 
-  /*
-  ============================================================
-  FORMAT DATE
-  ============================================================
-  */
-
-  const formatDate = (date) => {
-    if (!date) {
-      return "-";
-    }
-
-    return new Date(date).toLocaleDateString(
-      "en-IN",
-      {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }
-    );
-  };
-
-  /*
-  ============================================================
-  LOADING
-  ============================================================
-  */
+  // ==========================================================
+  // LOADING
+  // ==========================================================
 
   if (loading) {
     return (
@@ -391,274 +359,183 @@ function MedicalRecordManagement() {
     );
   }
 
-  /*
-  ============================================================
-  PAGE
-  ============================================================
-  */
+  // ==========================================================
+  // PAGE
+  // ==========================================================
 
   return (
     <div className="staff-medical-page">
-
       <div className="staff-medical-header">
-
         <div>
           <span className="staff-medical-label">
             CLINICAL RECORDS
           </span>
 
-          <h1>
-            Medical Record Management
-          </h1>
+          <h1>Medical Record Management</h1>
 
           <p>
-            Review and maintain patient
-            clinical information.
+            Review and maintain patient clinical information.
           </p>
         </div>
 
         <div className="record-count">
           {records.length}
-          <span>
-            Records
-          </span>
+          <span>Records</span>
         </div>
-
       </div>
 
-
       {error && (
-        <div className="staff-medical-message error">
+        <div
+          className="staff-medical-message error"
+          role="alert"
+        >
           {error}
         </div>
       )}
 
-
       {success && (
-        <div className="staff-medical-message success">
+        <div
+          className="staff-medical-message success"
+          role="status"
+        >
           {success}
         </div>
       )}
 
-
       <div className="staff-medical-layout">
-
-        {/* ==================================================
-            RECORD LIST
-        ================================================== */}
+        {/* PATIENT RECORD LIST */}
 
         <section className="record-list-panel">
-
           <div className="panel-heading">
-
             <div>
-              <h2>
-                Patients
-              </h2>
-
-              <span>
-                Select a patient record
-              </span>
+              <h2>Patients</h2>
+              <span>Select a patient record</span>
             </div>
 
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={loadRecords}
+              disabled={saving}
+            >
+              Refresh
+            </button>
           </div>
-
 
           <div className="record-search">
-
             <input
-              type="text"
+              type="search"
               placeholder="Search patient, ID, email..."
               value={search}
-              onChange={(event) =>
-                setSearch(
-                  event.target.value
-                )
-              }
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search medical records"
             />
-
           </div>
-
 
           <div className="record-list">
-
             {filteredRecords.length === 0 ? (
-
               <div className="empty-records">
-                No medical records found.
+                {records.length === 0
+                  ? "No medical records are available."
+                  : "No records match your search."}
               </div>
-
             ) : (
+              filteredRecords.map((record) => {
+                const patient = getPatient(record);
+                const user = getPatientUser(record);
 
-              filteredRecords.map(
-                (record) => {
+                const active =
+                  String(selectedRecord?._id) ===
+                  String(record._id);
 
-                  const patient =
-                    record.patientId;
+                return (
+                  <button
+                    key={record._id}
+                    type="button"
+                    className={`record-list-item ${
+                      active ? "active" : ""
+                    }`}
+                    onClick={() => selectRecord(record)}
+                    disabled={saving}
+                  >
+                    <div className="patient-avatar">
+                      {(user?.name || "P")
+                        .charAt(0)
+                        .toUpperCase()}
+                    </div>
 
-                  const user =
-                    patient?.userId;
+                    <div className="patient-summary">
+                      <strong>{user?.name || "Patient"}</strong>
 
-                  const active =
-                    selectedRecord?._id ===
-                    record._id;
+                      <span>
+                        {patient?.patientId || "No patient ID"}
+                      </span>
 
-                  return (
-                    <button
-                      key={record._id}
-                      type="button"
-                      className={`record-list-item ${
-                        active
-                          ? "active"
-                          : ""
-                      }`}
-                      onClick={() =>
-                        selectRecord(
-                          record
-                        )
-                      }
-                    >
-
-                      <div className="patient-avatar">
-                        {(
-                          user?.name ||
-                          "P"
-                        )
-                          .charAt(0)
-                          .toUpperCase()}
-                      </div>
-
-                      <div className="patient-summary">
-
-                        <strong>
-                          {user?.name ||
-                            "Patient"}
-                        </strong>
-
-                        <span>
-                          {patient?.patientId ||
-                            "No patient ID"}
-                        </span>
-
-                        <small>
-                          Updated{" "}
-                          {formatDate(
-                            record.updatedAt
-                          )}
-                        </small>
-
-                      </div>
-
-                    </button>
-                  );
-                }
-              )
-
+                      <small>
+                        Updated {formatDate(record.updatedAt)}
+                      </small>
+                    </div>
+                  </button>
+                );
+              })
             )}
-
           </div>
-
         </section>
 
-
-        {/* ==================================================
-            EDITOR
-        ================================================== */}
+        {/* MEDICAL RECORD EDITOR */}
 
         <section className="record-editor-panel">
-
           {!selectedRecord ? (
-
             <div className="record-empty-state">
+              <div className="empty-icon">+</div>
 
-              <div className="empty-icon">
-                +
-              </div>
-
-              <h2>
-                Select a patient
-              </h2>
+              <h2>Select a patient</h2>
 
               <p>
-                Choose a patient from the
-                list to view and edit their
-                medical record.
+                Choose a patient from the list to view and edit
+                their medical record.
               </p>
-
             </div>
-
           ) : (
-
             <form
               onSubmit={handleSave}
               className="record-editor"
             >
-
-              {/* ==========================================
-                  PATIENT HEADER
-              ========================================== */}
+              {/* PATIENT HEADER */}
 
               <div className="patient-header">
-
                 <div>
-
-                  <span>
-                    Patient
-                  </span>
+                  <span>Patient</span>
 
                   <h2>
-                    {selectedRecord
-                      .patientId
-                      ?.userId
-                      ?.name ||
+                    {getPatientUser(selectedRecord)?.name ||
                       "Patient"}
                   </h2>
 
                   <p>
-                    ID:{" "}
-                    {selectedRecord
-                      .patientId
-                      ?.patientId ||
-                      "-"}
+                    ID: {getPatient(selectedRecord)?.patientId || "-"}
                   </p>
-
                 </div>
 
                 <div className="patient-meta">
-
                   <span>
-                    {selectedRecord
-                      .patientId
-                      ?.bloodGroup ||
+                    {getPatient(selectedRecord)?.bloodGroup ||
                       "Blood group N/A"}
                   </span>
 
                   <span>
-                    {selectedRecord
-                      .patientId
-                      ?.gender ||
+                    {getPatient(selectedRecord)?.gender ||
                       "Gender N/A"}
                   </span>
-
                 </div>
-
               </div>
 
-
-              {/* ==========================================
-                  ALLERGIES
-              ========================================== */}
+              {/* ALLERGIES */}
 
               <div className="editor-section">
+                <h3>Allergies</h3>
 
-                <h3>
-                  Allergies
-                </h3>
-
-                <p>
-                  Separate multiple allergies
-                  with commas.
-                </p>
+                <p>Separate multiple allergies with commas.</p>
 
                 <input
                   name="allergies"
@@ -666,53 +543,34 @@ function MedicalRecordManagement() {
                   onChange={handleChange}
                   placeholder="Penicillin, Dust, Latex"
                 />
-
               </div>
 
-
-              {/* ==========================================
-                  CHRONIC CONDITIONS
-              ========================================== */}
+              {/* CHRONIC CONDITIONS */}
 
               <div className="editor-section">
-
-                <h3>
-                  Chronic Conditions
-                </h3>
+                <h3>Chronic Conditions</h3>
 
                 <p>
-                  Record clinically relevant
-                  long-term conditions.
+                  Record clinically relevant long-term conditions.
                 </p>
 
                 <input
                   name="chronicConditions"
-                  value={
-                    form.chronicConditions
-                  }
+                  value={form.chronicConditions}
                   onChange={handleChange}
                   placeholder="Diabetes, Hypertension"
                 />
-
               </div>
 
-
-              {/* ==========================================
-                  CURRENT MEDICATIONS
-              ========================================== */}
+              {/* CURRENT MEDICATIONS */}
 
               <div className="editor-section">
-
                 <div className="section-heading-row">
-
                   <div>
-                    <h3>
-                      Current Medications
-                    </h3>
+                    <h3>Current Medications</h3>
 
                     <p>
-                      Maintain active medications
-                      for the patient.
+                      Maintain active medications for the patient.
                     </p>
                   </div>
 
@@ -720,280 +578,190 @@ function MedicalRecordManagement() {
                     type="button"
                     className="secondary-button"
                     onClick={addMedication}
+                    disabled={saving}
                   >
                     + Add Medicine
                   </button>
-
                 </div>
 
-
-                {form.currentMedications.length ===
-                0 ? (
-
+                {form.currentMedications.length === 0 ? (
                   <div className="no-medications">
                     No current medications.
                   </div>
-
                 ) : (
-
                   <div className="medication-editor">
-
                     {form.currentMedications.map(
-                      (
-                        medicine,
-                        index
-                      ) => (
-
+                      (medicine, index) => (
                         <div
                           className="medication-row"
-                          key={index}
+                          key={`${index}-${medicine.name}`}
                         >
-
                           <input
                             placeholder="Medicine name"
-                            value={
-                              medicine.name ||
-                              ""
-                            }
+                            aria-label={`Medicine ${index + 1} name`}
+                            value={medicine.name}
                             onChange={(event) =>
                               updateMedication(
                                 index,
                                 "name",
-                                event.target
-                                  .value
+                                event.target.value
                               )
                             }
+                            disabled={saving}
                           />
 
                           <input
                             placeholder="Dosage"
-                            value={
-                              medicine.dosage ||
-                              ""
-                            }
+                            aria-label={`Medicine ${index + 1} dosage`}
+                            value={medicine.dosage}
                             onChange={(event) =>
                               updateMedication(
                                 index,
                                 "dosage",
-                                event.target
-                                  .value
+                                event.target.value
                               )
                             }
+                            disabled={saving}
                           />
 
                           <input
                             placeholder="Frequency"
-                            value={
-                              medicine.frequency ||
-                              ""
-                            }
+                            aria-label={`Medicine ${index + 1} frequency`}
+                            value={medicine.frequency}
                             onChange={(event) =>
                               updateMedication(
                                 index,
                                 "frequency",
-                                event.target
-                                  .value
+                                event.target.value
                               )
                             }
+                            disabled={saving}
                           />
 
                           <input
                             type="date"
-                            value={
-                              medicine.startedAt
-                                ? String(
-                                    medicine.startedAt
-                                  ).slice(
-                                    0,
-                                    10
-                                  )
-                                : ""
-                            }
+                            aria-label={`Medicine ${index + 1} start date`}
+                            value={medicine.startedAt}
                             onChange={(event) =>
                               updateMedication(
                                 index,
                                 "startedAt",
-                                event.target
-                                  .value
+                                event.target.value
                               )
                             }
+                            disabled={saving}
                           />
 
                           <button
                             type="button"
                             className="remove-medication"
-                            onClick={() =>
-                              removeMedication(
-                                index
-                              )
-                            }
+                            onClick={() => removeMedication(index)}
+                            disabled={saving}
                           >
                             Remove
                           </button>
-
                         </div>
-
                       )
                     )}
-
                   </div>
-
                 )}
-
               </div>
 
-
-              {/* ==========================================
-                  HISTORY
-              ========================================== */}
+              {/* PAST MEDICAL HISTORY */}
 
               <div className="editor-grid">
-
                 <div className="editor-section">
-
-                  <h3>
-                    Past Medical History
-                  </h3>
+                  <h3>Past Medical History</h3>
 
                   <textarea
                     name="pastMedicalHistory"
-                    value={
-                      form.pastMedicalHistory
-                    }
+                    value={form.pastMedicalHistory}
                     onChange={handleChange}
-                    rows="5"
+                    rows={5}
                     placeholder="Previous illnesses, admissions..."
                   />
-
                 </div>
 
-
                 <div className="editor-section">
-
-                  <h3>
-                    Surgical History
-                  </h3>
+                  <h3>Surgical History</h3>
 
                   <textarea
                     name="surgicalHistory"
-                    value={
-                      form.surgicalHistory
-                    }
+                    value={form.surgicalHistory}
                     onChange={handleChange}
-                    rows="5"
+                    rows={5}
                     placeholder="Previous surgeries..."
                   />
-
                 </div>
-
               </div>
 
+              {/* FAMILY HISTORY AND MEDICAL NOTES */}
 
               <div className="editor-grid">
-
                 <div className="editor-section">
-
-                  <h3>
-                    Family History
-                  </h3>
+                  <h3>Family History</h3>
 
                   <textarea
                     name="familyHistory"
-                    value={
-                      form.familyHistory
-                    }
+                    value={form.familyHistory}
                     onChange={handleChange}
-                    rows="5"
+                    rows={5}
                     placeholder="Relevant family medical history..."
                   />
-
                 </div>
 
-
                 <div className="editor-section">
-
-                  <h3>
-                    Medical Notes
-                  </h3>
+                  <h3>Medical Notes</h3>
 
                   <textarea
                     name="medicalNotes"
-                    value={
-                      form.medicalNotes
-                    }
+                    value={form.medicalNotes}
                     onChange={handleChange}
-                    rows="5"
+                    rows={5}
                     placeholder="Clinical notes..."
                   />
-
                 </div>
-
               </div>
 
-
-              {/* ==========================================
-                  IMPORTANT INFORMATION
-              ========================================== */}
+              {/* IMPORTANT INFORMATION */}
 
               <div className="editor-section important-editor">
-
-                <h3>
-                  Important Information
-                </h3>
+                <h3>Important Information</h3>
 
                 <textarea
                   name="importantInformation"
-                  value={
-                    form.importantInformation
-                  }
+                  value={form.importantInformation}
                   onChange={handleChange}
-                  rows="5"
+                  rows={5}
                   placeholder="Important clinical alerts or information..."
                 />
-
               </div>
 
-
-              {/* ==========================================
-                  AUDIT
-              ========================================== */}
+              {/* AUDIT INFORMATION */}
 
               <div className="record-audit">
-
                 <div>
-                  <span>
-                    Last updated
-                  </span>
+                  <span>Last updated</span>
 
                   <strong>
-                    {formatDate(
-                      selectedRecord.updatedAt
-                    )}
+                    {formatDate(selectedRecord.updatedAt)}
                   </strong>
                 </div>
 
                 <div>
-                  <span>
-                    Updated by
-                  </span>
+                  <span>Updated by</span>
 
                   <strong>
-                    {selectedRecord
-                      .lastUpdatedBy
-                      ?.name ||
+                    {selectedRecord.lastUpdatedBy?.name ||
+                      selectedRecord.lastUpdatedBy?.fullName ||
                       "Not available"}
                   </strong>
                 </div>
-
               </div>
 
-
-              {/* ==========================================
-                  SAVE
-              ========================================== */}
+              {/* SAVE */}
 
               <div className="editor-actions">
-
                 <button
                   type="submit"
                   className="save-record-button"
@@ -1003,17 +771,11 @@ function MedicalRecordManagement() {
                     ? "Saving..."
                     : "Save Medical Record"}
                 </button>
-
               </div>
-
             </form>
-
           )}
-
         </section>
-
       </div>
-
     </div>
   );
 }

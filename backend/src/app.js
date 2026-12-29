@@ -1,3 +1,4 @@
+
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -16,6 +17,8 @@ const patientRoutes = require("./routes/patient.routes");
 
 const departmentRoutes = require("./routes/department.routes");
 const doctorRoutes = require("./routes/doctor.routes");
+const doctorCredentialRoutes = require("./routes/doctorCredential.routes");
+const nurseRoutes = require("./routes/nurse.routes");
 
 const appointmentRoutes = require("./routes/appointment.routes");
 const queueRoutes = require("./routes/queue.routes");
@@ -32,11 +35,16 @@ const medicineStockRoutes = require("./routes/medicineStock.routes");
 const prescriptionRoutes = require("./routes/prescription.routes");
 const pharmacyRoutes = require("./routes/pharmacy.routes");
 
+// PHASE 11 - BLOOD BANK
 const bloodInventoryRoutes = require("./routes/bloodInventory.routes");
 const bloodDonationRoutes = require("./routes/bloodDonation.routes");
 const bloodRequestRoutes = require("./routes/bloodRequest.routes");
 const bloodIssueRoutes = require("./routes/bloodIssue.routes");
 
+// NEW - PUBLIC BLOOD BANK ROUTE
+const bloodPublicRoutes = require("./routes/bloodPublic.routes");
+
+// PHASE 12 - AMBULANCE AND EMERGENCY
 const ambulanceRoutes = require("./routes/ambulance.routes");
 const emergencyRoutes = require("./routes/emergency.routes");
 
@@ -44,6 +52,10 @@ const pregnancyRoutes = require("./routes/pregnancy.routes");
 
 const notificationRoutes = require("./routes/notification.routes");
 
+// PHASE 15 - ADMIN
+const adminDashboardRoutes = require("./routes/adminDashboard.routes");
+const adminReportsRoutes = require("./routes/adminReports.routes");
+const auditLogRoutes = require("./routes/auditLog.routes");
 
 // ============================================================
 // CREATE EXPRESS APP
@@ -51,9 +63,8 @@ const notificationRoutes = require("./routes/notification.routes");
 
 const app = express();
 
-
 // ============================================================
-// SECURITY MIDDLEWARE
+// SECURITY MIDDLEWARE - HELMET
 // ============================================================
 
 app.use(
@@ -64,22 +75,45 @@ app.use(
   })
 );
 
-
 // ============================================================
-// CORS
+// CORS - PHASE 16 SECURITY HARDENING
 // ============================================================
 
-app.use(
-  cors({
-    origin: "*",
-    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: [
-      "Content-Type",
-      "Authorization",
-    ],
-  })
-);
+const allowedOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
 
+  ...(process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(null, false);
+  },
+
+  methods: [
+    "GET",
+    "POST",
+    "PATCH",
+    "PUT",
+    "DELETE",
+    "OPTIONS",
+  ],
+
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+  ],
+};
+
+app.use(cors(corsOptions));
 
 // ============================================================
 // BODY PARSER
@@ -97,7 +131,6 @@ app.use(
     limit: "10mb",
   })
 );
-
 
 // ============================================================
 // RATE LIMITING
@@ -117,7 +150,6 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
-
 // ============================================================
 // REQUEST LOGGER
 // ============================================================
@@ -136,7 +168,6 @@ app.use((req, res, next) => {
   next();
 });
 
-
 // ============================================================
 // ROOT ROUTE
 // ============================================================
@@ -151,226 +182,140 @@ app.get("/", (req, res) => {
   });
 });
 
-
 // ============================================================
 // HEALTH CHECK
 // ============================================================
 
-app.use(
-  "/api/health",
-  healthRoutes
-);
-
+app.use("/api/health", healthRoutes);
 
 // ============================================================
-// TEST ROUTES
+// TEST ROUTES - DEVELOPMENT ONLY
 // ============================================================
 
-app.use(
-  "/api/test",
-  testRoutes
-);
-
+if (process.env.NODE_ENV === "development") {
+  app.use("/api/test", testRoutes);
+  console.log("Test routes enabled (development mode)");
+} else {
+  console.log("Test routes disabled");
+}
 
 // ============================================================
 // PHASE 2 - AUTHENTICATION
 // ============================================================
 
-app.use(
-  "/api/auth",
-  authRoutes
-);
-
+app.use("/api/auth", authRoutes);
 
 // ============================================================
 // PHASE 3 - USER MANAGEMENT
 // ============================================================
 
-app.use(
-  "/api/users",
-  userRoutes
-);
-
+app.use("/api/users", userRoutes);
 
 // ============================================================
 // PHASE 4 - PATIENT MANAGEMENT
 // ============================================================
 
-app.use(
-  "/api/patients",
-  patientRoutes
-);
-
+app.use("/api/patients", patientRoutes);
 
 // ============================================================
 // PHASE 5 - DEPARTMENTS
 // ============================================================
 
-app.use(
-  "/api/departments",
-  departmentRoutes
-);
-
+app.use("/api/departments", departmentRoutes);
 
 // ============================================================
-// PHASE 5 - DOCTORS
+// PHASE 5 - DOCTORS AND NURSES
 // ============================================================
 
-app.use(
-  "/api/doctors",
-  doctorRoutes
-);
-
+app.use("/api/doctors", doctorRoutes);
+app.use("/api/doctor-credentials", doctorCredentialRoutes);
+app.use("/api/nurses", nurseRoutes);
 
 // ============================================================
 // PHASE 6 - APPOINTMENTS
 // ============================================================
 
-app.use(
-  "/api/appointments",
-  appointmentRoutes
-);
-
+app.use("/api/appointments", appointmentRoutes);
 
 // ============================================================
 // PHASE 6 - QUEUE
 // ============================================================
 
-app.use(
-  "/api/queue",
-  queueRoutes
-);
-
+app.use("/api/queue", queueRoutes);
 
 // ============================================================
 // PHASE 7 - CONSULTATION
 // ============================================================
 
-app.use(
-  "/api/consultations",
-  consultationRoutes
-);
-
+app.use("/api/consultations", consultationRoutes);
 
 // ============================================================
 // PHASE 8 - MEDICAL RECORDS
 // ============================================================
 
-app.use(
-  "/api/medical-records",
-  medicalRecordRoutes
-);
-
+app.use("/api/medical-records", medicalRecordRoutes);
 
 // ============================================================
 // PHASE 9 - LABORATORY
 // ============================================================
 
-app.use(
-  "/api/lab-tests",
-  labTestRoutes
-);
-
-app.use(
-  "/api/lab-requests",
-  labRequestRoutes
-);
-
-app.use(
-  "/api/lab-reports",
-  labReportRoutes
-);
-
+app.use("/api/lab-tests", labTestRoutes);
+app.use("/api/lab-requests", labRequestRoutes);
+app.use("/api/lab-reports", labReportRoutes);
 
 // ============================================================
 // PHASE 10 - PHARMACY
 // ============================================================
 
-app.use(
-  "/api/medicines",
-  medicineRoutes
-);
-
-app.use(
-  "/api/medicine-stock",
-  medicineStockRoutes
-);
-
-app.use(
-  "/api/prescriptions",
-  prescriptionRoutes
-);
-
-app.use(
-  "/api/pharmacy",
-  pharmacyRoutes
-);
-
+app.use("/api/medicines", medicineRoutes);
+app.use("/api/medicine-stock", medicineStockRoutes);
+app.use("/api/prescriptions", prescriptionRoutes);
+app.use("/api/pharmacy", pharmacyRoutes);
 
 // ============================================================
 // PHASE 11 - BLOOD BANK
 // ============================================================
 
-app.use(
-  "/api/blood-inventory",
-  bloodInventoryRoutes
-);
+// Public Blood Bank Portal
+app.use("/api/blood-public", bloodPublicRoutes);
 
-app.use(
-  "/api/blood-donations",
-  bloodDonationRoutes
-);
-
-app.use(
-  "/api/blood-requests",
-  bloodRequestRoutes
-);
-
-app.use(
-  "/api/blood-issues",
-  bloodIssueRoutes
-);
-
+// Protected Blood Bank Operations
+app.use("/api/blood-inventory", bloodInventoryRoutes);
+app.use("/api/blood-donations", bloodDonationRoutes);
+app.use("/api/blood-requests", bloodRequestRoutes);
+app.use("/api/blood-issues", bloodIssueRoutes);
 
 // ============================================================
 // PHASE 12 - AMBULANCE
 // ============================================================
 
-app.use(
-  "/api/ambulances",
-  ambulanceRoutes
-);
-
+app.use("/api/ambulances", ambulanceRoutes);
 
 // ============================================================
 // PHASE 12 - EMERGENCY
 // ============================================================
 
-app.use(
-  "/api/emergency",
-  emergencyRoutes
-);
-
+app.use("/api/emergency", emergencyRoutes);
 
 // ============================================================
 // PHASE 13 - PREGNANCY CARE
 // ============================================================
 
-app.use(
-  "/api/pregnancy",
-  pregnancyRoutes
-);
-
+app.use("/api/pregnancy", pregnancyRoutes);
 
 // ============================================================
 // PHASE 14 - NOTIFICATIONS
 // ============================================================
 
-app.use(
-  "/api/notifications",
-  notificationRoutes
-);
+app.use("/api/notifications", notificationRoutes);
 
+// ============================================================
+// PHASE 15 - ADMIN
+// ============================================================
+
+app.use("/api/admin/dashboard", adminDashboardRoutes);
+app.use("/api/admin/reports", adminReportsRoutes);
+app.use("/api/admin/audit-logs", auditLogRoutes);
 
 // ============================================================
 // 404 - ROUTE NOT FOUND
@@ -384,7 +329,6 @@ app.use((req, res) => {
   });
 });
 
-
 // ============================================================
 // GLOBAL ERROR HANDLER
 // ============================================================
@@ -392,10 +336,7 @@ app.use((req, res) => {
 app.use((error, req, res, next) => {
   console.error("API Error:", error);
 
-  // ----------------------------------------------------------
   // Mongoose Validation Error
-  // ----------------------------------------------------------
-
   if (error.name === "ValidationError") {
     const errors = Object.values(error.errors).map(
       (item) => item.message
@@ -408,11 +349,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-
-  // ----------------------------------------------------------
   // Mongoose Cast Error
-  // ----------------------------------------------------------
-
   if (error.name === "CastError") {
     return res.status(400).json({
       success: false,
@@ -420,11 +357,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-
-  // ----------------------------------------------------------
   // MongoDB Duplicate Key Error
-  // ----------------------------------------------------------
-
   if (error.code === 11000) {
     const duplicateFields = Object.keys(
       error.keyPattern || {}
@@ -437,18 +370,13 @@ app.use((error, req, res, next) => {
     });
   }
 
-
-  // ----------------------------------------------------------
   // JWT Errors
-  // ----------------------------------------------------------
-
   if (error.name === "JsonWebTokenError") {
     return res.status(401).json({
       success: false,
       message: "Invalid authentication token",
     });
   }
-
 
   if (error.name === "TokenExpiredError") {
     return res.status(401).json({
@@ -457,11 +385,7 @@ app.use((error, req, res, next) => {
     });
   }
 
-
-  // ----------------------------------------------------------
   // Default Error
-  // ----------------------------------------------------------
-
   return res.status(
     error.statusCode || 500
   ).json({
@@ -471,7 +395,6 @@ app.use((error, req, res, next) => {
       "Internal server error",
   });
 });
-
 
 // ============================================================
 // EXPORT APP

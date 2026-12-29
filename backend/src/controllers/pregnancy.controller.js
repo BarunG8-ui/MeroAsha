@@ -1,7 +1,9 @@
+
 const PregnancyProfile = require("../models/PregnancyProfile");
 const PregnancyVisit = require("../models/PregnancyVisit");
 const Patient = require("../models/Patient");
 const Doctor = require("../models/Doctor");
+const emitReportsUpdated = require("../utils/reportEvents");
 
 const generateVisitId = () =>
   `PREG-VIS-${Math.floor(100000 + Math.random() * 900000)}`;
@@ -120,6 +122,9 @@ const createPregnancyProfile = async (req, res, next) => {
       notes: notes || "",
       registeredBy: req.user._id,
     });
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "PregnancyProfile", "created");
 
     return res.status(201).json({
       success: true,
@@ -267,6 +272,9 @@ const updatePregnancyProfile = async (req, res, next) => {
         message: "Pregnancy profile not found",
       });
     }
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "PregnancyProfile", "updated");
 
     return res.json({
       success: true,

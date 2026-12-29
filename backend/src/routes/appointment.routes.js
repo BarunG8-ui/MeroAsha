@@ -2,11 +2,13 @@ const express = require("express");
 
 const {
   createAppointment,
+  createAppointmentByAdmin,
   getMyAppointments,
   getAppointments,
   getAppointmentById,
   getAvailableSlots,
   cancelMyAppointment,
+  rescheduleAppointmentByAdmin,
   updateAppointmentStatus,
   getDoctorAppointments,
 } = require("../controllers/appointment.controller");
@@ -33,6 +35,17 @@ router.post(
 );
 
 // ============================================================
+// ADMIN → CREATE APPOINTMENT FOR A PATIENT
+// ============================================================
+
+router.post(
+  "/admin",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  createAppointmentByAdmin
+);
+
+// ============================================================
 // PATIENT → GET OWN APPOINTMENTS
 // ============================================================
 
@@ -51,7 +64,7 @@ router.get(
 router.get(
   "/availability",
   authenticate,
-  authorizeRoles("PATIENT"),
+  authorizeRoles("PATIENT", "ADMIN"),
   getAvailableSlots
 );
 
@@ -88,6 +101,7 @@ router.get(
 router.get(
   "/:id",
   authenticate,
+  authorizeRoles("ADMIN", "RECEPTION", "DOCTOR", "PATIENT"),
   getAppointmentById
 );
 
@@ -100,6 +114,18 @@ router.patch(
   authenticate,
   authorizeRoles("PATIENT"),
   cancelMyAppointment
+);
+
+
+// ============================================================
+// ADMIN → RESCHEDULE APPOINTMENT
+// ============================================================
+
+router.patch(
+  "/:id/reschedule",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  rescheduleAppointmentByAdmin
 );
 
 // ============================================================

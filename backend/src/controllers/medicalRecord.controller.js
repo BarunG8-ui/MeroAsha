@@ -1,19 +1,23 @@
+
 const mongoose = require("mongoose");
 
 const MedicalRecord = require("../models/MedicalRecord");
 const Patient = require("../models/Patient");
 
+// ============================================================
+// HELPERS
+// ============================================================
 
-/*
-============================================================
-HELPER
-============================================================
-Populate a medical record consistently.
-============================================================
-*/
+const getUserId = (req) => req.user?._id || req.user?.userId;
 
-const populateMedicalRecord = async (recordId) => {
-  return MedicalRecord.findById(recordId)
+const getRole = (req) =>
+  String(req.user?.role || "").toUpperCase();
+
+const isAdminOrDoctor = (req) =>
+  ["ADMIN", "DOCTOR"].includes(getRole(req));
+
+const populateMedicalRecord = (recordId) =>
+  MedicalRecord.findById(recordId)
     .populate({
       path: "patientId",
       populate: {
@@ -25,121 +29,141 @@ const populateMedicalRecord = async (recordId) => {
       path: "lastUpdatedBy",
       select: "name email role",
     });
+
+/**
+ * Finds an existing medical record or creates one.
+ * Does not overwrite an existing patient's medical history.
+ */
+const ensureMedicalRecord = async (patient, userId) => {
+  let record = await MedicalRecord.findOne({
+    patientId: patient._id,
+  });
+
+  if (record) {
+    return record;
+  }
+
+  try {
+    record = await MedicalRecord.create({
+      patientId: patient._id,
+      allergies: [],
+      chronicConditions: [],
+      currentMedications: [],
+      pastMedicalHistory: "",
+      surgicalHistory: "",
+      familyHistory: "",
+      medicalNotes: "",
+      importantInformation: "",
+      lastUpdatedBy: userId,
+    });
+
+    return record;
+  } catch (error) {
+    // Handle a concurrent request if the schema has a unique
+    // patientId index and another request created the record first.
+    if (error.code === 11000) {
+      const existingRecord = await MedicalRecord.findOne({
+        patientId: patient._id,
+      });
+
+      if (existingRecord) {
+        return existingRecord;
+      }
+    }
+
+    throw error;
+  }
 };
 
+const validObjectId = (id) =>
+  typeof id === "string" && mongoose.isValidObjectId(id);
 
-/*
-============================================================
-GET MY MEDICAL RECORD
-============================================================
+const findActivePatientByUser = async (userId) =>
+  Patient.findOne({
+    userId,
+    active: true,
+  });
 
-PATIENT ONLY
-
-Patient can see only their own record.
-
-============================================================
-*/
+// ============================================================
+// GET MY MEDICAL RECORD
+// GET /api/medical-records/me
+// PATIENT: own record only
+// ============================================================
 
 const getMyMedicalRecord = async (req, res, next) => {
   try {
-    const patient = await Patient.findOne({
-      userId: req.user._id,
-      active: true,
-    });
+    const userId = getUserId(req);
+
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication is required.",
+      });
+    }
+
+    const patient = await findActivePatientByUser(userId);
 
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "Patient profile not found",
+        message: "Patient profile not found.",
       });
     }
 
-    const medicalRecord = await MedicalRecord.findOne({
-      patientId: patient._id,
-    })
-      .populate({
-        path: "patientId",
-        populate: {
-          path: "userId",
-          select: "name email phone",
-        },
-      })
-      .populate({
-        path: "lastUpdatedBy",
-        select: "name email role",
-      });
+    const record = await ensureMedicalRecord(patient, userId);
 
-    if (!medicalRecord) {
-      return res.status(404).json({
-        success: false,
-        message: "Medical record not found",
-      });
-    }
+    const medicalRecord = await populateMedicalRecord(record._id);
 
     return res.status(200).json({
       success: true,
+      message: "Medical record retrieved successfully.",
       medicalRecord,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-GET MEDICAL RECORD BY ID
-============================================================
-
-ADMIN / DOCTOR / PATIENT
-
-Patient can only access their own record.
-
-============================================================
-*/
+// ============================================================
+// GET MEDICAL RECORD BY RECORD ID
+// GET /api/medical-records/:id
+// ADMIN / DOCTOR / PATIENT
+// PATIENT: own record only
+// ============================================================
 
 const getMedicalRecordById = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(id)) {
+    if (!validObjectId(id)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid medical record ID",
+        message: "Invalid medical record ID.",
       });
     }
 
-    const medicalRecord = await MedicalRecord.findById(id)
-      .populate({
-        path: "patientId",
-        populate: {
-          path: "userId",
-          select: "name email phone",
-        },
-      })
-      .populate({
-        path: "lastUpdatedBy",
-        select: "name email role",
-      });
+    const medicalRecord = await populateMedicalRecord(id);
 
     if (!medicalRecord) {
       return res.status(404).json({
         success: false,
-        message: "Medical record not found",
+        message: "Medical record not found.",
       });
     }
 
-    if (req.user.role === "PATIENT") {
-      const patient = medicalRecord.patientId;
+    if (getRole(req) === "PATIENT") {
+      const recordPatient = medicalRecord.patientId;
+      const recordOwnerId =
+        recordPatient?.userId?._id || recordPatient?.userId;
 
       if (
-        !patient ||
-        String(patient.userId) !== String(req.user._id)
+        !recordOwnerId ||
+        String(recordOwnerId) !== String(getUserId(req))
       ) {
         return res.status(403).json({
           success: false,
           message:
-            "You are not authorized to access this medical record",
+            "You are not authorized to access this medical record.",
         });
       }
     }
@@ -149,39 +173,23 @@ const getMedicalRecordById = async (req, res, next) => {
       medicalRecord,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-GET PATIENT MEDICAL RECORD
-============================================================
-
-PATIENT:
-    Own record only
-
-DOCTOR:
-    Any patient
-
-ADMIN:
-    Any patient
-
-NURSE:
-    Any patient - view only
-
-============================================================
-*/
+// ============================================================
+// GET MEDICAL RECORD BY PATIENT ID
+// GET /api/medical-records/patient/:patientId
+// ============================================================
 
 const getPatientMedicalRecord = async (req, res, next) => {
   try {
     const { patientId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+    if (!validObjectId(patientId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid patient ID",
+        message: "Invalid patient ID.",
       });
     }
 
@@ -190,68 +198,68 @@ const getPatientMedicalRecord = async (req, res, next) => {
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "Patient not found",
+        message: "Patient not found.",
       });
     }
 
-    // Patient can only view their own record
-    if (req.user.role === "PATIENT") {
-      if (
-        String(patient.userId) !==
-        String(req.user._id)
-      ) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "You are not authorized to access this medical record",
-        });
-      }
+    if (
+      getRole(req) === "PATIENT" &&
+      String(patient.userId) !== String(getUserId(req))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "You are not authorized to access this medical record.",
+      });
     }
 
-    const medicalRecord = await MedicalRecord.findOne({
+    let record = await MedicalRecord.findOne({
       patientId: patient._id,
-    })
-      .populate({
-        path: "patientId",
-        populate: {
-          path: "userId",
-          select: "name email phone",
-        },
-      })
-      .populate({
-        path: "lastUpdatedBy",
-        select: "name email role",
-      });
+    });
 
-    if (!medicalRecord) {
+    // Only the patient's own request creates a missing record.
+    if (
+      !record &&
+      getRole(req) === "PATIENT" &&
+      String(patient.userId) === String(getUserId(req))
+    ) {
+      record = await ensureMedicalRecord(patient, getUserId(req));
+    }
+
+    if (!record) {
       return res.status(404).json({
         success: false,
-        message: "Medical record not found",
+        message: "Medical record not found.",
       });
     }
+
+    const medicalRecord = await populateMedicalRecord(record._id);
 
     return res.status(200).json({
       success: true,
       medicalRecord,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-GET ALL MEDICAL RECORDS
-============================================================
-
-ADMIN / DOCTOR
-
-============================================================
-*/
+// ============================================================
+// GET ALL MEDICAL RECORDS
+// GET /api/medical-records
+// ADMIN / DOCTOR
+// ============================================================
 
 const getMedicalRecords = async (req, res, next) => {
   try {
+    if (!isAdminOrDoctor(req)) {
+      return res.status(403).json({
+        success: false,
+        message:
+          "Only doctors and administrators can view all medical records.",
+      });
+    }
+
     const records = await MedicalRecord.find()
       .populate({
         path: "patientId",
@@ -264,9 +272,7 @@ const getMedicalRecords = async (req, res, next) => {
         path: "lastUpdatedBy",
         select: "name email role",
       })
-      .sort({
-        updatedAt: -1,
-      });
+      .sort({ updatedAt: -1 });
 
     return res.status(200).json({
       success: true,
@@ -274,28 +280,19 @@ const getMedicalRecords = async (req, res, next) => {
       medicalRecords: records,
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-CREATE MEDICAL RECORD
-============================================================
-
-ONLY ADMIN / DOCTOR
-
-============================================================
-*/
+// ============================================================
+// CREATE MEDICAL RECORD
+// POST /api/medical-records
+// ADMIN / DOCTOR
+// ============================================================
 
 const createMedicalRecord = async (req, res, next) => {
   try {
-    // Extra controller-level protection
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user.role !== "DOCTOR"
-    ) {
+    if (!isAdminOrDoctor(req)) {
       return res.status(403).json({
         success: false,
         message:
@@ -318,14 +315,14 @@ const createMedicalRecord = async (req, res, next) => {
     if (!patientId) {
       return res.status(400).json({
         success: false,
-        message: "Patient ID is required",
+        message: "Patient ID is required.",
       });
     }
 
-    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+    if (!validObjectId(patientId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid patient ID",
+        message: "Invalid patient ID.",
       });
     }
 
@@ -334,105 +331,67 @@ const createMedicalRecord = async (req, res, next) => {
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "Patient not found",
+        message: "Patient not found.",
       });
     }
 
     const existingRecord = await MedicalRecord.findOne({
-      patientId,
+      patientId: patient._id,
     });
 
     if (existingRecord) {
       return res.status(409).json({
         success: false,
-        message:
-          "Medical record already exists for this patient",
+        message: "Medical record already exists for this patient.",
+        medicalRecord: await populateMedicalRecord(
+          existingRecord._id
+        ),
       });
     }
 
-    const medicalRecord =
-      await MedicalRecord.create({
-        patientId,
-
-        allergies: Array.isArray(allergies)
-          ? allergies
-          : [],
-
-        chronicConditions:
-          Array.isArray(chronicConditions)
-            ? chronicConditions
-            : [],
-
-        currentMedications:
-          Array.isArray(currentMedications)
-            ? currentMedications
-            : [],
-
-        pastMedicalHistory:
-          pastMedicalHistory || "",
-
-        surgicalHistory:
-          surgicalHistory || "",
-
-        familyHistory:
-          familyHistory || "",
-
-        medicalNotes:
-          medicalNotes || "",
-
-        importantInformation:
-          importantInformation || "",
-
-        lastUpdatedBy: req.user._id,
-      });
-
-    const populatedRecord =
-      await populateMedicalRecord(
-        medicalRecord._id
-      );
+    const record = await MedicalRecord.create({
+      patientId: patient._id,
+      allergies: Array.isArray(allergies) ? allergies : [],
+      chronicConditions: Array.isArray(chronicConditions)
+        ? chronicConditions
+        : [],
+      currentMedications: Array.isArray(currentMedications)
+        ? currentMedications
+        : [],
+      pastMedicalHistory: pastMedicalHistory || "",
+      surgicalHistory: surgicalHistory || "",
+      familyHistory: familyHistory || "",
+      medicalNotes: medicalNotes || "",
+      importantInformation: importantInformation || "",
+      lastUpdatedBy: getUserId(req),
+    });
 
     return res.status(201).json({
       success: true,
-      message:
-        "Medical record created successfully",
-      medicalRecord: populatedRecord,
+      message: "Medical record created successfully.",
+      medicalRecord: await populateMedicalRecord(record._id),
     });
   } catch (error) {
-    next(error);
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "A medical record already exists for this patient.",
+      });
+    }
+
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-UPDATE PATIENT MEDICAL RECORD
-============================================================
-
-ONLY ADMIN / DOCTOR
-
-PATIENT:
-    BLOCKED
-
-NURSE:
-    BLOCKED
-
-============================================================
-*/
+// ============================================================
+// UPDATE PATIENT MEDICAL RECORD
+// PATCH /api/medical-records/patient/:patientId
+// ADMIN / DOCTOR
+// ============================================================
 
 const updateMedicalRecord = async (req, res, next) => {
   try {
-    /*
-    --------------------------------------------------------
-    HARD SECURITY CHECK
-    --------------------------------------------------------
-    Even if someone bypasses the frontend, this blocks them.
-    --------------------------------------------------------
-    */
-
-    if (
-      req.user.role !== "ADMIN" &&
-      req.user.role !== "DOCTOR"
-    ) {
+    if (!isAdminOrDoctor(req)) {
       return res.status(403).json({
         success: false,
         message:
@@ -442,132 +401,84 @@ const updateMedicalRecord = async (req, res, next) => {
 
     const { patientId } = req.params;
 
-    if (!mongoose.Types.ObjectId.isValid(patientId)) {
+    if (!validObjectId(patientId)) {
       return res.status(400).json({
         success: false,
-        message: "Invalid patient ID",
+        message: "Invalid patient ID.",
       });
     }
 
-    const patient =
-      await Patient.findById(patientId);
+    const patient = await Patient.findById(patientId);
 
     if (!patient) {
       return res.status(404).json({
         success: false,
-        message: "Patient not found",
+        message: "Patient not found.",
       });
     }
 
-    let medicalRecord =
-      await MedicalRecord.findOne({
-        patientId,
-      });
+    const record = await ensureMedicalRecord(
+      patient,
+      getUserId(req)
+    );
 
-    /*
-    --------------------------------------------------------
-    If record does not exist, doctor/admin can create it.
-    --------------------------------------------------------
-    */
+    const arrayFields = [
+      "allergies",
+      "chronicConditions",
+      "currentMedications",
+    ];
 
-    if (!medicalRecord) {
-      medicalRecord =
-        await MedicalRecord.create({
-          patientId,
-          lastUpdatedBy: req.user._id,
-        });
+    const textFields = [
+      "pastMedicalHistory",
+      "surgicalHistory",
+      "familyHistory",
+      "medicalNotes",
+      "importantInformation",
+    ];
+
+    for (const field of arrayFields) {
+      if (req.body[field] !== undefined) {
+        if (!Array.isArray(req.body[field])) {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be an array.`,
+          });
+        }
+
+        record[field] = req.body[field];
+      }
     }
 
-    const {
-      allergies,
-      chronicConditions,
-      currentMedications,
-      pastMedicalHistory,
-      surgicalHistory,
-      familyHistory,
-      medicalNotes,
-      importantInformation,
-    } = req.body;
+    for (const field of textFields) {
+      if (req.body[field] !== undefined) {
+        if (typeof req.body[field] !== "string") {
+          return res.status(400).json({
+            success: false,
+            message: `${field} must be text.`,
+          });
+        }
 
-    if (allergies !== undefined) {
-      medicalRecord.allergies =
-        Array.isArray(allergies)
-          ? allergies
-          : [];
+        record[field] = req.body[field].trim();
+      }
     }
 
-    if (chronicConditions !== undefined) {
-      medicalRecord.chronicConditions =
-        Array.isArray(chronicConditions)
-          ? chronicConditions
-          : [];
-    }
+    record.lastUpdatedBy = getUserId(req);
 
-    if (currentMedications !== undefined) {
-      medicalRecord.currentMedications =
-        Array.isArray(currentMedications)
-          ? currentMedications
-          : [];
-    }
-
-    if (pastMedicalHistory !== undefined) {
-      medicalRecord.pastMedicalHistory =
-        pastMedicalHistory;
-    }
-
-    if (surgicalHistory !== undefined) {
-      medicalRecord.surgicalHistory =
-        surgicalHistory;
-    }
-
-    if (familyHistory !== undefined) {
-      medicalRecord.familyHistory =
-        familyHistory;
-    }
-
-    if (medicalNotes !== undefined) {
-      medicalRecord.medicalNotes =
-        medicalNotes;
-    }
-
-    if (importantInformation !== undefined) {
-      medicalRecord.importantInformation =
-        importantInformation;
-    }
-
-    /*
-    --------------------------------------------------------
-    Audit information
-    --------------------------------------------------------
-    */
-
-    medicalRecord.lastUpdatedBy =
-      req.user._id;
-
-    await medicalRecord.save();
-
-    const populatedRecord =
-      await populateMedicalRecord(
-        medicalRecord._id
-      );
+    await record.save();
 
     return res.status(200).json({
       success: true,
-      message:
-        "Medical record updated successfully",
-      medicalRecord: populatedRecord,
+      message: "Medical record updated successfully.",
+      medicalRecord: await populateMedicalRecord(record._id),
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
-
-/*
-============================================================
-EXPORTS
-============================================================
-*/
+// ============================================================
+// EXPORTS
+// ============================================================
 
 module.exports = {
   getMyMedicalRecord,

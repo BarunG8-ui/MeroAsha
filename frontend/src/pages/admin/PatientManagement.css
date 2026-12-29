@@ -1,0 +1,264 @@
+.patient-management {
+  padding: 24px;
+  color: #1e293b;
+}
+
+.patient-management-header,
+.patient-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.patient-management-header h1 {
+  margin: 0 0 6px;
+}
+
+.patient-management-header p,
+.patient-list-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.patient-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.patient-stat-card,
+.patient-panel {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.patient-stat-card {
+  padding: 20px;
+}
+
+.patient-stat-card span {
+  color: #64748b;
+  font-size: 14px;
+}
+
+.patient-stat-card strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 27px;
+}
+
+.patient-panel {
+  margin-top: 24px;
+  padding: 22px;
+}
+
+.patient-panel h2 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+
+.patient-form-section {
+  margin-top: 22px;
+}
+
+.patient-form-section h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: #334155;
+}
+
+.patient-form-hint {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.patient-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.patient-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.patient-form-grid input,
+.patient-form-grid select,
+.patient-form-grid textarea,
+.patient-filters input,
+.patient-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.patient-form-grid textarea {
+  resize: vertical;
+}
+
+.patient-full-width {
+  grid-column: 1 / -1;
+}
+
+.patient-primary-btn,
+.patient-secondary-btn,
+.patient-edit-btn,
+.patient-activate-btn,
+.patient-deactivate-btn {
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.patient-primary-btn {
+  margin-top: 22px;
+  background: #087f8c;
+  color: #fff;
+}
+
+.patient-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.patient-secondary-btn {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.patient-alert {
+  margin-top: 18px;
+  padding: 12px 15px;
+  border-radius: 7px;
+}
+
+.patient-alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.patient-alert-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.patient-edit-panel {
+  border-color: #99d5d9;
+  background: #faffff;
+}
+
+.patient-list-header {
+  margin-bottom: 16px;
+}
+
+.patient-list-header h2 {
+  margin: 0 0 6px;
+}
+
+.patient-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.patient-filters input {
+  min-width: 240px;
+}
+
+.patient-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.patient-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.patient-table th,
+.patient-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  font-size: 13px;
+}
+
+.patient-table th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+.patient-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.patient-status.active,
+.patient-activate-btn {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.patient-status.inactive,
+.patient-deactivate-btn {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.patient-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.patient-edit-btn {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.patient-empty {
+  color: #64748b;
+  padding: 12px 0;
+}
+
+@media (max-width: 700px) {
+  .patient-management {
+    padding: 14px;
+  }
+
+  .patient-stat-grid,
+  .patient-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-full-width {
+    grid-column: auto;
+  }
+
+  .patient-filters,
+  .patient-filters input,
+  .patient-filters select {
+    width: 100%;
+    min-width: 100%;
+  }
+}

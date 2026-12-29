@@ -1,63 +1,57 @@
 const express = require("express");
-
-const {
-  createLabReport,
-  getMyLabReports,
-  getLabReportById,
-  finalizeLabReport,
-} = require("../controllers/labReport.controller");
-
-const {
-  authenticate,
-} = require("../middleware/auth.middleware");
-
-const {
-  authorizeRoles,
-} = require("../middleware/role.middleware");
-
 const router = express.Router();
 
-// Laboratory staff creates report
-router.post(
-  "/",
-  authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "LAB_STAFF"
-  ),
-  createLabReport
-);
+const controller = require("../controllers/labReport.controller");
+const { authenticate } = require("../middleware/auth.middleware");
+const { authorizeRoles } = require("../middleware/role.middleware");
 
-// Patient views own reports
+// Patients can view their own finalized reports.
 router.get(
   "/my",
   authenticate,
   authorizeRoles("PATIENT"),
-  getMyLabReports
+  controller.getMyLabReports
 );
 
-// Patient, doctor, admin and lab staff can view report
+// Authorized staff can view reports.
 router.get(
-  "/:id",
+  "/",
   authenticate,
   authorizeRoles(
-    "PATIENT",
-    "DOCTOR",
     "ADMIN",
-    "LAB_STAFF"
+    "LAB_STAFF",
+    "LAB_ASSISTANT",
+    "LAB_TECHNICIAN",
+    "PATHOLOGIST",
+    "DOCTOR"
   ),
-  getLabReportById
+  controller.getLabReports
 );
 
-// Laboratory staff/admin finalizes report
+// Technicians create draft reports.
+// LAB_STAFF remains temporarily supported.
+router.post(
+  "/",
+  authenticate,
+  authorizeRoles("LAB_TECHNICIAN", "LAB_STAFF"),
+  controller.createLabReport
+);
+
+// Technicians update draft reports.
+router.patch(
+  "/:id",
+  authenticate,
+  authorizeRoles("LAB_TECHNICIAN", "LAB_STAFF"),
+  controller.updateDraftLabReport
+);
+
+// Only pathologists and legacy LAB_STAFF can finalize reports.
+// LAB_STAFF access is temporary for backward compatibility.
 router.patch(
   "/:id/finalize",
   authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "LAB_STAFF"
-  ),
-  finalizeLabReport
+  authorizeRoles("PATHOLOGIST", "LAB_STAFF"),
+  controller.finalizeLabReport
 );
 
 module.exports = router;

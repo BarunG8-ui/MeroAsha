@@ -1,4 +1,45 @@
+
 const BloodInventory = require("../models/BloodInventory");
+
+// ============================================================
+// REAL-TIME BLOOD INVENTORY EVENTS
+// ============================================================
+
+const publishInventoryUpdate = (req, inventory = null, action = "UPDATED") => {
+  const io = req.app.get("io");
+  const bloodPublicIo = req.app.get("bloodPublicIo");
+
+  const updatedAt = new Date().toISOString();
+
+  // Public event: send no patient, donor or staff information.
+  if (bloodPublicIo) {
+    bloodPublicIo.emit("blood:inventory_updated", {
+      updatedAt,
+    });
+  }
+
+  // Internal event: notify authorized operational dashboards.
+  if (io) {
+    const payload = {
+      action,
+      updatedAt,
+    };
+
+    if (inventory) {
+      payload.inventory = {
+        id: inventory._id?.toString(),
+        bloodGroup: inventory.bloodGroup,
+        componentType: inventory.componentType,
+        unitsAvailable: inventory.unitsAvailable,
+        status: inventory.status,
+      };
+    }
+
+    io.to("blood-bank:staff")
+      .to("admins")
+      .emit("blood:inventory_internal_updated", payload);
+  }
+};
 
 // ============================================================
 // CREATE / ADD BLOOD INVENTORY
@@ -86,7 +127,10 @@ const createBloodInventory = async (req, res, next) => {
       active: units > 0,
     });
 
-    res.status(201).json({
+    // Emit only after successful database creation.
+    publishInventoryUpdate(req, inventory, "CREATED");
+
+    return res.status(201).json({
       success: true,
       message: "Blood inventory created successfully",
       inventory,
@@ -130,7 +174,7 @@ const getBloodInventory = async (req, res, next) => {
         expiryDate: 1,
       });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: inventory.length,
       inventory,
@@ -161,7 +205,7 @@ const getAvailableBloodInventory = async (req, res, next) => {
         expiryDate: 1,
       });
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       count: inventory.length,
       inventory,
@@ -187,7 +231,7 @@ const getBloodInventoryById = async (req, res, next) => {
       });
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       inventory,
     });
@@ -221,10 +265,7 @@ const updateBloodInventory = async (req, res, next) => {
     if (minimumRequiredUnits !== undefined) {
       const minimumUnits = Number(minimumRequiredUnits);
 
-      if (
-        !Number.isInteger(minimumUnits) ||
-        minimumUnits < 0
-      ) {
+      if (!Number.isInteger(minimumUnits) || minimumUnits < 0) {
         return res.status(400).json({
           success: false,
           message:
@@ -263,21 +304,15 @@ const updateBloodInventory = async (req, res, next) => {
       inventory.active = active;
     }
 
-    // ----------------------------------------------------------
-    // Recalculate status
-    // ----------------------------------------------------------
-
-    if (
-      inventory.expiryDate <= new Date()
-    ) {
+    // Recalculate status.
+    if (inventory.expiryDate <= new Date()) {
       inventory.status = "EXPIRED";
       inventory.active = false;
     } else if (inventory.unitsAvailable === 0) {
       inventory.status = "UNAVAILABLE";
       inventory.active = false;
     } else if (
-      inventory.unitsAvailable <=
-      inventory.minimumRequiredUnits
+      inventory.unitsAvailable <= inventory.minimumRequiredUnits
     ) {
       inventory.status = "LOW_STOCK";
     } else {
@@ -288,7 +323,10 @@ const updateBloodInventory = async (req, res, next) => {
 
     await inventory.save();
 
-    res.status(200).json({
+    // Emit only after successful database update.
+    publishInventoryUpdate(req, inventory, "UPDATED");
+
+    return res.status(200).json({
       success: true,
       message: "Blood inventory updated successfully",
       inventory,
@@ -323,9 +361,7 @@ const adjustBloodInventory = async (req, res, next) => {
       });
     }
 
-    const inventory = await BloodInventory.findById(
-      req.params.id
-    );
+    const inventory = await BloodInventory.findById(req.params.id);
 
     if (!inventory) {
       return res.status(404).json({
@@ -334,8 +370,7 @@ const adjustBloodInventory = async (req, res, next) => {
       });
     }
 
-    const newQuantity =
-      inventory.unitsAvailable + change;
+    const newQuantity = inventory.unitsAvailable + change;
 
     if (newQuantity < 0) {
       return res.status(400).json({
@@ -347,10 +382,7 @@ const adjustBloodInventory = async (req, res, next) => {
 
     inventory.unitsAvailable = newQuantity;
 
-    // ----------------------------------------------------------
-    // Recalculate inventory status
-    // ----------------------------------------------------------
-
+    // Recalculate inventory status.
     if (inventory.expiryDate <= new Date()) {
       inventory.status = "EXPIRED";
       inventory.active = false;
@@ -371,7 +403,10 @@ const adjustBloodInventory = async (req, res, next) => {
 
     await inventory.save();
 
-    res.status(200).json({
+    // Notify public and internal dashboards.
+    publishInventoryUpdate(req, inventory, "QUANTITY_ADJUSTED");
+
+    return res.status(200).json({
       success: true,
       message: "Blood inventory quantity adjusted successfully",
       inventory,
@@ -402,7 +437,12 @@ const updateExpiredInventory = async (req, res, next) => {
       }
     );
 
-    res.status(200).json({
+    // Notify only if records were actually modified.
+    if (result.modifiedCount > 0) {
+      publishInventoryUpdate(req, null, "EXPIRED_RECORDS_UPDATED");
+    }
+
+    return res.status(200).json({
       success: true,
       message: "Expired blood inventory updated successfully",
       modifiedCount: result.modifiedCount,
@@ -411,6 +451,10 @@ const updateExpiredInventory = async (req, res, next) => {
     next(error);
   }
 };
+
+// ============================================================
+// EXPORTS
+// ============================================================
 
 module.exports = {
   createBloodInventory,

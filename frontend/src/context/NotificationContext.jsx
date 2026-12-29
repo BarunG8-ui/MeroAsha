@@ -1,3 +1,4 @@
+
 import {
   createContext,
   useContext,
@@ -20,6 +21,10 @@ function NotificationProvider({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const [socket, setSocket] = useState(null);
+
+  // Tracks real-time Hospital Reports updates
+  const [reportsUpdateVersion, setReportsUpdateVersion] =
+    useState(0);
 
   // =========================================================
   // LOAD NOTIFICATIONS
@@ -124,7 +129,8 @@ function NotificationProvider({ children }) {
 
       if (!response.ok) {
         throw new Error(
-          data.message || "Failed to mark notification as read"
+          data.message ||
+            "Failed to mark notification as read"
         );
       }
 
@@ -283,8 +289,26 @@ function NotificationProvider({ children }) {
           queueData
         );
 
-        // Queue page will listen to this event
-        // through the same Socket.IO connection.
+        // Queue page can use the shared Socket.IO connection.
+      }
+    );
+
+    // =======================================================
+    // REAL-TIME HOSPITAL REPORTS UPDATE
+    // =======================================================
+
+    socketConnection.on(
+      "reports:updated",
+      (data) => {
+        console.log(
+          "Hospital reports update received:",
+          data
+        );
+
+        // Increment version to notify HospitalReports.jsx
+        setReportsUpdateVersion(
+          (previous) => previous + 1
+        );
       }
     );
 
@@ -298,6 +322,10 @@ function NotificationProvider({ children }) {
     };
   }, [token, user]);
 
+  // =========================================================
+  // CONTEXT PROVIDER
+  // =========================================================
+
   return (
     <NotificationContext.Provider
       value={{
@@ -305,6 +333,9 @@ function NotificationProvider({ children }) {
         unreadCount,
         loading,
         socket,
+
+        // Hospital Reports real-time update tracker
+        reportsUpdateVersion,
 
         markAsRead,
         markAllNotificationsAsRead,

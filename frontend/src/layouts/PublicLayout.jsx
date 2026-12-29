@@ -1,19 +1,25 @@
+
 import { Outlet } from "react-router-dom";
+import "./PublicLayout.css";
 
 function PublicLayout() {
   return (
-    <div>
-      <header>
-        <h1>MeroAsha</h1>
-        <p>Hospital Management System</p>
+    <div className="public-layout">
+      <header className="public-header">
+        <div className="public-header-inner">
+          <h1>MeroAsha</h1>
+          <p>Hospital Management System</p>
+        </div>
       </header>
 
-      <main>
+      <main className="public-main">
         <Outlet />
       </main>
 
-      <footer>
-        <p>© MeroAsha Hospital</p>
+      <footer className="public-footer">
+        <div className="public-footer-inner">
+          <p>© MeroAsha Hospital</p>
+        </div>
       </footer>
     </div>
   );

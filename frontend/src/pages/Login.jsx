@@ -1,11 +1,11 @@
+
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import "./Auth.css";
 
 function Login() {
-  const { login } = useAuth();
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const [formData, setFormData] = useState({
     email: "",
@@ -14,28 +14,22 @@ function Login() {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
-  const handleChange = (event) => {
-    setFormData({
-      ...formData,
-      [event.target.name]: event.target.value,
-    });
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setError("");
-
-    if (!formData.email || !formData.password) {
-      setError("Please enter your email and password.");
-      return;
-    }
+    setLoading(true);
 
     try {
-      setLoading(true);
-
       const data = await login(
         formData.email,
         formData.password
@@ -43,10 +37,24 @@ function Login() {
 
       const role = data.user?.role;
 
+      // Patient
       if (role === "PATIENT") {
         navigate("/patient/dashboard");
       } else if (role === "ADMIN") {
         navigate("/admin/users");
+      } else if (
+        [
+          "LAB_STAFF",
+          "LAB_ASSISTANT",
+          "LAB_TECHNICIAN",
+          "PATHOLOGIST",
+        ].includes(role)
+      ) {
+        navigate("/lab/dashboard");
+      } else if (role === "DOCTOR") {
+        navigate("/doctor/dashboard");
+      } else if (role === "NURSE") {
+        navigate("/nurse/dashboard");
       } else {
         navigate("/dashboard");
       }
@@ -70,148 +78,65 @@ function Login() {
               <span>Connected Healthcare</span>
             </div>
           </div>
-
-          <div className="auth-brand-content">
-            <span className="auth-eyebrow">
-              DIGITAL HEALTHCARE PLATFORM
-            </span>
-
-            <h2>
-              Healthcare that stays
-              <span> connected.</span>
-            </h2>
-
-            <p>
-              Secure access to appointments, medical records,
-              laboratory reports, prescriptions and other
-              hospital services.
-            </p>
-          </div>
-
-          <div className="auth-features">
-            <div>
-              <strong>01</strong>
-              <span>Secure patient records</span>
-            </div>
-
-            <div>
-              <strong>02</strong>
-              <span>Connected hospital services</span>
-            </div>
-
-            <div>
-              <strong>03</strong>
-              <span>Real-time healthcare updates</span>
-            </div>
-          </div>
         </div>
 
         <div className="auth-form-panel">
-          <div className="auth-form-wrapper">
+          <h2>Welcome Back</h2>
+          <p>Sign in to your MeroAsha account.</p>
 
-            <div className="mobile-auth-brand">
-              <div className="auth-logo">M</div>
-              <div>
-                <strong>MeroAsha</strong>
-                <span>Connected Healthcare</span>
-              </div>
+          {error && (
+            <div className="auth-error">
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+
+            <div className="form-group">
+              <label htmlFor="email">Email Address</label>
+
+              <input
+                id="email"
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Enter your email"
+                required
+              />
             </div>
 
-            <div className="auth-heading">
-              <span>WELCOME BACK</span>
-              <h2>Sign in to your account</h2>
-              <p>
-                Access your MeroAsha healthcare portal.
-              </p>
+            <div className="form-group">
+              <label htmlFor="password">Password</label>
+
+              <input
+                id="password"
+                type="password"
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Enter your password"
+                required
+              />
             </div>
 
-            {error && (
-              <div className="auth-alert auth-alert-error">
-                <strong>Unable to sign in</strong>
-                <span>{error}</span>
-              </div>
-            )}
+            <button
+              type="submit"
+              disabled={loading}
+            >
+              {loading ? "Signing in..." : "Sign In"}
+            </button>
 
-            <form onSubmit={handleSubmit}>
+          </form>
 
-              <div className="form-group">
-                <label htmlFor="email">
-                  Email address
-                </label>
-
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={formData.email}
-                  onChange={handleChange}
-                  autoComplete="email"
-                />
-              </div>
-
-              <div className="form-group">
-                <div className="form-label-row">
-                  <label htmlFor="password">
-                    Password
-                  </label>
-
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() =>
-                      setShowPassword(!showPassword)
-                    }
-                  >
-                    {showPassword ? "Hide" : "Show"}
-                  </button>
-                </div>
-
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Enter your password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  autoComplete="current-password"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="auth-submit"
-                disabled={loading}
-              >
-                {loading ? "Signing in..." : "Sign in"}
-              </button>
-
-            </form>
-
-            <div className="auth-divider">
-              <span>or</span>
-            </div>
-
-            <div className="auth-register">
-              <span>Don't have a MeroAsha account?</span>
-
-              <Link to="/register">
-                Create an account
-              </Link>
-            </div>
-
-            <div className="auth-security-note">
-              <span className="security-dot"></span>
-
-              <span>
-                Your healthcare information is protected
-                by secure authentication.
-              </span>
-            </div>
-
+          <div className="auth-register-prompt">
+            <p>Don't have an account?</p>
+            <Link to="/register" className="auth-register-link">
+              Create Patient Account
+            </Link>
           </div>
-        </div>
 
+        </div>
       </div>
     </div>
   );

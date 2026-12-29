@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { formatHospitalDate } from "../../utils/hospitalDate";
 import { useAuth } from "../../context/AuthContext";
 import "./DoctorDashboard.css";
 
@@ -116,11 +117,7 @@ function DoctorDashboard() {
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    return new Date(date).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    return formatHospitalDate(date);
   };
 
   // ============================================================
@@ -890,11 +887,10 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="temperature"
                         value={form.temperature}
-                        onChange={handleChange}
-                        placeholder="98.6 °F"
+                        onChange={handleChange} placeholder="37"
                       />
                     </div>
 
@@ -904,11 +900,10 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="heartRate"
                         value={form.heartRate}
-                        onChange={handleChange}
-                        placeholder="72 bpm"
+                        onChange={handleChange} placeholder="72"
                       />
                     </div>
 
@@ -918,11 +913,10 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="respiratoryRate"
                         value={form.respiratoryRate}
-                        onChange={handleChange}
-                        placeholder="16/min"
+                        onChange={handleChange} placeholder="16"
                       />
                     </div>
 
@@ -932,13 +926,12 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="oxygenSaturation"
                         value={
                           form.oxygenSaturation
                         }
-                        onChange={handleChange}
-                        placeholder="98%"
+                        onChange={handleChange} placeholder="98"
                       />
                     </div>
 
@@ -948,11 +941,10 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="weight"
                         value={form.weight}
-                        onChange={handleChange}
-                        placeholder="65 kg"
+                        onChange={handleChange} placeholder="68"
                       />
                     </div>
 
@@ -962,11 +954,10 @@ function DoctorDashboard() {
                       </label>
 
                       <input
-                        type="text"
+                        type="number" min="0" step="any"
                         name="height"
                         value={form.height}
-                        onChange={handleChange}
-                        placeholder="170 cm"
+                        onChange={handleChange} placeholder="172"
                       />
                     </div>
 

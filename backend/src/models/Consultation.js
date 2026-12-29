@@ -1,4 +1,40 @@
+
 const mongoose = require("mongoose");
+
+const vitalSignsSchema = new mongoose.Schema(
+  {
+    temperature: {
+      type: Number,
+      default: null,
+    },
+    bloodPressure: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+    heartRate: {
+      type: Number,
+      default: null,
+    },
+    respiratoryRate: {
+      type: Number,
+      default: null,
+    },
+    oxygenSaturation: {
+      type: Number,
+      default: null,
+    },
+    weight: {
+      type: Number,
+      default: null,
+    },
+    height: {
+      type: Number,
+      default: null,
+    },
+  },
+  { _id: false }
+);
 
 const consultationSchema = new mongoose.Schema(
   {
@@ -6,7 +42,6 @@ const consultationSchema = new mongoose.Schema(
       type: String,
       required: true,
       unique: true,
-      index: true,
       trim: true,
     },
 
@@ -15,7 +50,6 @@ const consultationSchema = new mongoose.Schema(
       ref: "Appointment",
       required: true,
       unique: true,
-      index: true,
     },
 
     patientId: {
@@ -32,7 +66,6 @@ const consultationSchema = new mongoose.Schema(
       index: true,
     },
 
-    // Department associated with this consultation
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Department",
@@ -58,42 +91,15 @@ const consultationSchema = new mongoose.Schema(
       trim: true,
     },
 
+    treatmentPlan: {
+      type: String,
+      default: "",
+      trim: true,
+    },
+
     vitalSigns: {
-      temperature: {
-        type: Number,
-        default: null,
-      },
-
-      bloodPressure: {
-        type: String,
-        default: "",
-        trim: true,
-      },
-
-      heartRate: {
-        type: Number,
-        default: null,
-      },
-
-      respiratoryRate: {
-        type: Number,
-        default: null,
-      },
-
-      oxygenSaturation: {
-        type: Number,
-        default: null,
-      },
-
-      weight: {
-        type: Number,
-        default: null,
-      },
-
-      height: {
-        type: Number,
-        default: null,
-      },
+      type: vitalSignsSchema,
+      default: () => ({}),
     },
 
     followUpRequired: {
@@ -108,13 +114,8 @@ const consultationSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: [
-        "IN_PROGRESS",
-        "COMPLETED",
-        "CANCELLED",
-      ],
+      enum: ["IN_PROGRESS", "COMPLETED", "CANCELLED"],
       default: "IN_PROGRESS",
-      index: true,
     },
 
     startedAt: {
@@ -132,7 +133,10 @@ const consultationSchema = new mongoose.Schema(
   }
 );
 
-// Indexes for faster hospital queries
+// ============================================================
+// COMPOUND INDEXES
+// ============================================================
+
 consultationSchema.index({
   patientId: 1,
   createdAt: -1,
@@ -148,9 +152,17 @@ consultationSchema.index({
   createdAt: -1,
 });
 
+// ============================================================
+// STATUS INDEX
+// ============================================================
+
 consultationSchema.index({
   status: 1,
 });
+
+// ============================================================
+// MODEL EXPORT
+// ============================================================
 
 module.exports = mongoose.model(
   "Consultation",

@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 /*
@@ -34,8 +35,6 @@ const medicalRecordSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Patient",
       required: true,
-      unique: true,
-      index: true,
     },
 
     // ========================================================
@@ -151,22 +150,20 @@ const medicalRecordSchema = new mongoose.Schema(
       default: null,
     },
   },
-
   {
     timestamps: true,
   }
 );
 
-
 // ============================================================
-// INDEX
+// UNIQUE PATIENT INDEX
+// One medical record per patient
 // ============================================================
 
 medicalRecordSchema.index(
   { patientId: 1 },
   { unique: true }
 );
-
 
 // ============================================================
 // MODEL
@@ -176,7 +173,6 @@ const MedicalRecord = mongoose.model(
   "MedicalRecord",
   medicalRecordSchema
 );
-
 
 // ============================================================
 // EXPORT

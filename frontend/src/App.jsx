@@ -1,16 +1,17 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate,
+} from "react-router-dom";
 
 // ============================================================
-// LAYOUTS
+// LAYOUTS AND PROTECTION
 // ============================================================
 
 import PublicLayout from "./layouts/PublicLayout";
 import ProtectedLayout from "./layouts/ProtectedLayout";
-
-// ============================================================
-// AUTHENTICATION
-// ============================================================
-
 import ProtectedRoute from "./components/ProtectedRoute";
 
 // ============================================================
@@ -20,12 +21,9 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
-
-// ============================================================
-// GENERAL PROTECTED PAGE
-// ============================================================
-
 import Dashboard from "./pages/Dashboard";
+
+import BloodBankPublic from "./pages/blood/BloodBankPublic";
 
 // ============================================================
 // PATIENT PAGES
@@ -36,49 +34,125 @@ import Appointments from "./pages/patient/Appointments";
 import Queue from "./pages/patient/Queue";
 import PatientProfile from "./pages/patient/PatientProfile";
 import MedicalRecord from "./pages/patient/MedicalRecord";
+import PatientLabPortal from "./pages/patient/PatientLabPortal";
+import LabReports from "./pages/lab/LabReports";
 
 // ============================================================
 // LABORATORY PAGES
 // ============================================================
 
-import LabReports from "./pages/lab/LabReports";
+import LabManagement from "./pages/lab/LabManagement";
 
 // ============================================================
-// DOCTOR PAGES
+// DOCTOR AND NURSE PAGES
 // ============================================================
 
 import DoctorDashboard from "./pages/doctor/DoctorDashboard";
+import DoctorCredentials from "./pages/doctor/DoctorCredentials";
+import NurseDashboard from "./pages/nurse/NurseDashboard";
+import PatientRecords from "./pages/nurse/PatientRecords";
+
+import DoctorLabRequests from "./pages/doctor/DoctorLabRequests";
+import DoctorLabReports from "./pages/doctor/DoctorLabReports";
+import DoctorLabRequestForm from "./pages/doctor/DoctorLabRequestForm";
+
 import Consultation from "./pages/doctor/Consultation";
+import DoctorModulePage from "./pages/doctor/DoctorModulePage";
 
 // ============================================================
 // ADMIN PAGES
 // ============================================================
 
+import AdminDashboard from "./pages/admin/AdminDashboard";
 import UserManagement from "./pages/admin/UserManagement";
+import AdminModulePage from "./pages/admin/AdminModulePage";
+
+import DoctorManagement from "./pages/admin/doctor/DoctorManagement";
+import DoctorCredentialReview from "./pages/admin/DoctorCredentialReview";
+import NurseManagement from "./pages/admin/nurse/NurseManagement";
+import PatientManagement from "./pages/admin/PatientManagement";
+import AppointmentManagement from "./pages/admin/AppointmentManagement";
+import AdminLabTests from "./pages/admin/AdminLabTests";
 
 // ============================================================
-// STAFF MEDICAL RECORD MANAGEMENT
+// STAFF PAGES
 // ============================================================
-//
-// Doctor + Admin can:
-// - View patient medical records
-// - Edit patient medical records
-//
-// Patient page remains separate and VIEW ONLY.
-//
 
 import MedicalRecordManagement from "./pages/staff/MedicalRecordManagement";
 
+// ============================================================
+// BLOOD BANK STAFF PAGES
+// ============================================================
+
+import BloodBankDashboard from "./pages/blood/BloodBankDashboard";
+import PharmacyPOS from "./pages/pharmacy/PharmacyPOS";
+import PharmacyInventory from "./pages/pharmacy/PharmacyInventory";
+
+// ============================================================
+// 404 PAGE
+// ============================================================
+
+function NotFound() {
+  return (
+    <div
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        alignItems: "center",
+        background: "#f5f7fb",
+        color: "#172033",
+        padding: "20px",
+        textAlign: "center",
+      }}
+    >
+      <h1
+        style={{
+          margin: 0,
+          fontSize: 64,
+          fontWeight: 800,
+        }}
+      >
+        404
+      </h1>
+
+      <h2>Page not found</h2>
+
+      <p style={{ color: "#64748b" }}>
+        The page you are looking for does not exist.
+      </p>
+
+      <a
+        href="/"
+        style={{
+          marginTop: 15,
+          padding: "12px 22px",
+          background: "#dc2626",
+          color: "#fff",
+          textDecoration: "none",
+          borderRadius: 8,
+          fontWeight: 700,
+        }}
+      >
+        Return to Home
+      </a>
+    </div>
+  );
+}
+
+// ============================================================
+// MAIN APPLICATION
+// ============================================================
 
 function App() {
   return (
     <BrowserRouter>
-
       <Routes>
 
-        {/* ====================================================
+        {/* ==================================================
             PUBLIC ROUTES
-        ==================================================== */}
+        ================================================== */}
 
         <Route element={<PublicLayout />}>
 
@@ -97,15 +171,20 @@ function App() {
             element={<Register />}
           />
 
+          {/* Public Blood Bank Portal */}
+
+          <Route
+            path="/blood-bank"
+            element={<BloodBankPublic />}
+          />
+
         </Route>
 
-
-        {/* ====================================================
+        {/* ==================================================
             GENERAL PROTECTED ROUTES
-        ==================================================== */}
+        ================================================== */}
 
         <Route element={<ProtectedRoute />}>
-
           <Route element={<ProtectedLayout />}>
 
             <Route
@@ -114,13 +193,11 @@ function App() {
             />
 
           </Route>
-
         </Route>
 
-
-        {/* ====================================================
+        {/* ==================================================
             PATIENT ROUTES
-        ==================================================== */}
+        ================================================== */}
 
         <Route
           element={
@@ -129,81 +206,114 @@ function App() {
             />
           }
         >
-
           <Route element={<ProtectedLayout />}>
-
-            {/* -----------------------------------------------
-                Patient Dashboard
-            ----------------------------------------------- */}
 
             <Route
               path="/patient/dashboard"
               element={<PatientDashboard />}
             />
 
-
-            {/* -----------------------------------------------
-                Appointments
-            ----------------------------------------------- */}
-
             <Route
               path="/patient/appointments"
               element={<Appointments />}
             />
-
-
-            {/* -----------------------------------------------
-                Live Queue
-            ----------------------------------------------- */}
 
             <Route
               path="/patient/queue"
               element={<Queue />}
             />
 
-
-            {/* -----------------------------------------------
-                Patient Profile
-            ----------------------------------------------- */}
-
             <Route
               path="/patient/profile"
               element={<PatientProfile />}
             />
-
-
-            {/* -----------------------------------------------
-                Medical Record
-
-                PATIENT:
-                VIEW ONLY
-
-                No editing route is available here.
-            ----------------------------------------------- */}
 
             <Route
               path="/patient/medical-record"
               element={<MedicalRecord />}
             />
 
-
-            {/* -----------------------------------------------
-                Laboratory Reports
-            ----------------------------------------------- */}
-
             <Route
               path="/patient/lab-reports"
               element={<LabReports />}
             />
 
-          </Route>
+            <Route
+              path="/patient/lab-portal"
+              element={<PatientLabPortal />}
+            />
 
+          </Route>
         </Route>
 
+        {/* ==================================================
+            LABORATORY STAFF ROUTES
+        ================================================== */}
 
-        {/* ====================================================
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                "LAB_STAFF",
+                "LAB_ASSISTANT",
+                "LAB_TECHNICIAN",
+                "PATHOLOGIST",
+                "ADMIN",
+              ]}
+            />
+          }
+        >
+          <Route element={<ProtectedLayout />}>
+
+            <Route
+              path="/lab/dashboard"
+              element={<LabManagement />}
+            />
+
+          </Route>
+        </Route>
+
+        {/* ==================================================
+            BLOOD BANK STAFF ROUTES
+        ================================================== */}
+
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                "BLOOD_BANK_STAFF",
+                "ADMIN",
+              ]}
+            />
+          }
+        >
+          <Route element={<ProtectedLayout />}>
+
+            {/* Blood Bank dashboard */}
+
+            <Route
+              path="/blood/dashboard"
+              element={<BloodBankDashboard />}
+            />
+
+            {/* Short URL redirect */}
+
+            <Route
+              path="/blood"
+              element={
+                <Navigate
+                  to="/blood/dashboard"
+                  replace
+                />
+              }
+            />
+
+          </Route>
+        </Route>
+
+        {/* ==================================================
             DOCTOR ROUTES
-        ==================================================== */}
+        ================================================== */}
 
         <Route
           element={
@@ -212,56 +322,88 @@ function App() {
             />
           }
         >
-
           <Route element={<ProtectedLayout />}>
-
-            {/* -----------------------------------------------
-                Doctor Dashboard
-            ----------------------------------------------- */}
 
             <Route
               path="/doctor/dashboard"
               element={<DoctorDashboard />}
             />
 
+            <Route
+              path="/doctor/credentials"
+              element={<DoctorCredentials />}
+            />
 
-            {/* -----------------------------------------------
-                Doctor Consultation
-            ----------------------------------------------- */}
+            <Route
+              path="/doctor/appointments"
+              element={<DoctorModulePage />}
+            />
+
+            <Route
+              path="/doctor/queue"
+              element={<DoctorModulePage />}
+            />
+
+            <Route
+              path="/doctor/consultations"
+              element={<DoctorModulePage />}
+            />
+
+            <Route
+              path="/doctor/patients"
+              element={<DoctorModulePage />}
+            />
+
+            <Route
+              path="/doctor/prescriptions"
+              element={<DoctorModulePage />}
+            />
 
             <Route
               path="/doctor/consultation/:appointmentId"
               element={<Consultation />}
             />
 
-
-            {/* -----------------------------------------------
-                Doctor Medical Record Management
-            -----------------------------------------------
-
-                Doctor can:
-                - Select patient
-                - View medical record
-                - Edit medical record
-                - Save medical record
-
-                Example:
-                /doctor/patient/ PATIENT_ID /medical-record
-            ----------------------------------------------- */}
-
             <Route
               path="/doctor/patient/:patientId/medical-record"
               element={<MedicalRecordManagement />}
             />
 
-          </Route>
+            <Route
+              path="/doctor/lab-requests/new"
+              element={<DoctorLabRequestForm />}
+            />
 
+            <Route
+              path="/doctor/lab-requests"
+              element={<DoctorLabRequests />}
+            />
+
+            <Route
+              path="/doctor/lab-reports"
+              element={<DoctorLabReports />}
+            />
+
+          </Route>
         </Route>
 
+        {/* ==================================================
+            PHARMACIST ROUTES
+        ================================================== */}
 
-        {/* ====================================================
+        <Route
+          element={<ProtectedRoute allowedRoles={["PHARMACIST"]} />}
+        >
+          <Route element={<ProtectedLayout />}>
+            <Route path="/pharmacy" element={<Navigate to="/pharmacy/pos" replace />} />
+            <Route path="/pharmacy/pos" element={<PharmacyPOS />} />
+            <Route path="/pharmacy/inventory" element={<PharmacyInventory />} />
+          </Route>
+        </Route>
+
+        {/* ==================================================
             ADMIN ROUTES
-        ==================================================== */}
+        ================================================== */}
 
         <Route
           element={
@@ -270,32 +412,77 @@ function App() {
             />
           }
         >
-
           <Route element={<ProtectedLayout />}>
 
-            {/* -----------------------------------------------
-                User Management
-            ----------------------------------------------- */}
+            <Route
+              path="/admin"
+              element={
+                <Navigate
+                  to="/admin/dashboard"
+                  replace
+                />
+              }
+            />
+
+            <Route
+              path="/admin/dashboard"
+              element={<AdminDashboard />}
+            />
 
             <Route
               path="/admin/users"
               element={<UserManagement />}
             />
 
+            <Route
+              path="/admin/doctors"
+              element={<DoctorManagement />}
+            />
 
-            {/* -----------------------------------------------
-                Admin Medical Record Management
-            -----------------------------------------------
+            <Route
+              path="/admin/doctor-credentials"
+              element={<DoctorCredentialReview />}
+            />
 
-                Admin can:
-                - Select patient
-                - View medical record
-                - Edit medical record
-                - Save medical record
+            <Route
+              path="/admin/nurses"
+              element={<NurseManagement />}
+            />
 
-                Example:
-                /admin/patient/PATIENT_ID/medical-record
-            ----------------------------------------------- */}
+            <Route
+              path="/admin/patients"
+              element={<PatientManagement />}
+            />
+
+            <Route
+              path="/admin/appointments"
+              element={<AppointmentManagement />}
+            />
+
+            <Route
+              path="/admin/lab-tests"
+              element={<AdminLabTests />}
+            />
+
+            <Route
+              path="/admin/pharmacy-inventory"
+              element={<PharmacyInventory />}
+            />
+
+            <Route
+              path="/admin/departments"
+              element={<AdminModulePage />}
+            />
+
+            <Route
+              path="/admin/reports"
+              element={<AdminModulePage />}
+            />
+
+            <Route
+              path="/admin/audit-logs"
+              element={<AdminModulePage />}
+            />
 
             <Route
               path="/admin/patient/:patientId/medical-record"
@@ -303,56 +490,44 @@ function App() {
             />
 
           </Route>
-
         </Route>
 
+        {/* ==================================================
+            NURSE ROUTES
+        ================================================== */}
 
-        {/* ====================================================
-            404 PAGE
-        ==================================================== */}
+        <Route
+          element={
+            <ProtectedRoute
+              allowedRoles={["NURSE"]}
+            />
+          }
+        >
+          <Route element={<ProtectedLayout />}>
+
+            <Route
+              path="/nurse/dashboard"
+              element={<NurseDashboard />}
+            />
+
+            <Route
+              path="/nurse/patients"
+              element={<PatientRecords />}
+            />
+
+          </Route>
+        </Route>
+
+        {/* ==================================================
+            404 FALLBACK
+        ================================================== */}
 
         <Route
           path="*"
-          element={
-
-            <div
-              style={{
-                minHeight: "100vh",
-                display: "flex",
-                flexDirection: "column",
-                justifyContent: "center",
-                alignItems: "center",
-                background: "#f5f7fb",
-                color: "#172033",
-              }}
-            >
-
-              <h1
-                style={{
-                  margin: 0,
-                  fontSize: "64px",
-                  fontWeight: 800,
-                }}
-              >
-                404
-              </h1>
-
-              <p
-                style={{
-                  marginTop: "10px",
-                  color: "#64748b",
-                }}
-              >
-                Page not found.
-              </p>
-
-            </div>
-
-          }
+          element={<NotFound />}
         />
 
       </Routes>
-
     </BrowserRouter>
   );
 }

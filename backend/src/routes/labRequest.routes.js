@@ -1,73 +1,57 @@
 const express = require("express");
-
-const {
-  createLabRequest,
-  getMyLabRequests,
-  getLabRequests,
-  getLabRequestById,
-  updateLabRequestStatus,
-} = require("../controllers/labRequest.controller");
-
-const {
-  authenticate,
-} = require("../middleware/auth.middleware");
-
-const {
-  authorizeRoles,
-} = require("../middleware/role.middleware");
-
 const router = express.Router();
 
-// Doctor creates laboratory request
-router.post(
-  "/",
-  authenticate,
-  authorizeRoles("DOCTOR"),
-  createLabRequest
-);
+const controller = require("../controllers/labRequest.controller");
+const { authenticate } = require("../middleware/auth.middleware");
+const { authorizeRoles } = require("../middleware/role.middleware");
 
-// Patient views own laboratory requests
+const LAB_VIEW_ROLES = [
+  "ADMIN",
+  "LAB_STAFF",
+  "LAB_ASSISTANT",
+  "LAB_TECHNICIAN",
+  "PATHOLOGIST",
+  "DOCTOR"
+];
+
 router.get(
   "/my",
   authenticate,
   authorizeRoles("PATIENT"),
-  getMyLabRequests
+  controller.getMyLabRequests
 );
 
-// Admin, reception and laboratory staff view requests
 router.get(
   "/",
   authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "LAB_STAFF",
-    "RECEPTION"
-  ),
-  getLabRequests
+  authorizeRoles(...LAB_VIEW_ROLES),
+  controller.getLabRequests
 );
 
-// Patient, doctor, lab staff and admin can view a specific request
+router.post(
+  "/",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  controller.createLabRequest
+);
+
 router.get(
   "/:id",
   authenticate,
-  authorizeRoles(
-    "PATIENT",
-    "DOCTOR",
-    "ADMIN",
-    "LAB_STAFF"
-  ),
-  getLabRequestById
+  authorizeRoles(...LAB_VIEW_ROLES),
+  controller.getLabRequestById
 );
 
-// Laboratory staff/admin update request status
 router.patch(
   "/:id/status",
   authenticate,
   authorizeRoles(
     "ADMIN",
-    "LAB_STAFF"
+    "LAB_STAFF",
+    "LAB_ASSISTANT",
+    "LAB_TECHNICIAN"
   ),
-  updateLabRequestStatus
+  controller.updateLabRequestStatus
 );
 
 module.exports = router;

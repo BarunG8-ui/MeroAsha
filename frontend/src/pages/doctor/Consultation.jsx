@@ -1,43 +1,49 @@
-import { useEffect, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import "./Consultation.css";
 
 const API_BASE_URL = "http://localhost:5001/api";
 
+const emptyForm = {
+  symptoms: "",
+  diagnosis: "",
+  clinicalNotes: "",
+  treatmentPlan: "",
+  bloodPressure: "",
+  temperature: "",
+  heartRate: "",
+  respiratoryRate: "",
+  oxygenSaturation: "",
+  weight: "",
+  height: "",
+};
+
 const Consultation = () => {
   const { appointmentId } = useParams();
   const navigate = useNavigate();
 
-  const [consultationId, setConsultationId] = useState(null);
+  const [consultationId, setConsultationId] = useState("");
+  const [consultationStatus, setConsultationStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [formData, setFormData] = useState(emptyForm);
 
-  const [formData, setFormData] = useState({
-    symptoms: "",
-    diagnosis: "",
-    clinicalNotes: "",
-    treatmentPlan: "",
-    bloodPressure: "",
-    temperature: "",
-    heartRate: "",
-    respiratoryRate: "",
-    oxygenSaturation: "",
-    weight: "",
-    height: "",
-  });
-
-  const getToken = () => {
-    return (
-      localStorage.getItem("meroasha_token") ||
-      localStorage.getItem("token")
-    );
-  };
+  const getToken = () =>
+    localStorage.getItem("meroasha_token") ||
+    localStorage.getItem("token");
 
   const getHeaders = () => {
     const token = getToken();
+
+    if (!token) {
+      throw new Error(
+        "Authentication token is missing. Please log in again."
+      );
+    }
 
     return {
       "Content-Type": "application/json",
@@ -45,8 +51,47 @@ const Consultation = () => {
     };
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const readResponse = async (response) => {
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.message ||
+          result.error ||
+          `Request failed (${response.status})`
+      );
+    }
+
+    return result;
+  };
+
+  const toNumberOrEmpty = (value) =>
+    value === null || value === undefined ? "" : value;
+
+  const applyConsultation = (consultation) => {
+    setConsultationId(consultation?._id || "");
+    setConsultationStatus(consultation?.status || "IN_PROGRESS");
+
+    const vitals =
+      consultation?.vitalSigns || consultation?.vitals || {};
+
+    setFormData({
+      symptoms: consultation?.symptoms || "",
+      diagnosis: consultation?.diagnosis || "",
+      clinicalNotes: consultation?.clinicalNotes || "",
+      treatmentPlan: consultation?.treatmentPlan || "",
+      bloodPressure: vitals.bloodPressure || "",
+      temperature: toNumberOrEmpty(vitals.temperature),
+      heartRate: toNumberOrEmpty(vitals.heartRate),
+      respiratoryRate: toNumberOrEmpty(vitals.respiratoryRate),
+      oxygenSaturation: toNumberOrEmpty(vitals.oxygenSaturation),
+      weight: toNumberOrEmpty(vitals.weight),
+      height: toNumberOrEmpty(vitals.height),
+    });
+  };
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
 
     setFormData((previous) => ({
       ...previous,
@@ -57,253 +102,141 @@ const Consultation = () => {
     setMessage("");
   };
 
-  /*
-   * Load an existing consultation if one already exists.
-   *
-   * This prevents the doctor from accidentally creating
-   * a second consultation for the same appointment.
-   */
-  useEffect(() => {
-    const loadConsultation = async () => {
-      if (!appointmentId) {
-        setError("Appointment ID is missing.");
-        setLoading(false);
-        return;
-      }
+  const loadConsultation = useCallback(async () => {
+    if (!appointmentId) {
+      setError("Appointment ID is missing.");
+      setLoading(false);
+      return;
+    }
 
-      const token = getToken();
+    try {
+      setLoading(true);
+      setError("");
+      setMessage("");
 
-      if (!token) {
-        setError("Authentication token is missing. Please login again.");
-        setLoading(false);
-        return;
-      }
-
-      try {
-        setLoading(true);
-        setError("");
-
-        /*
-         * First check whether a consultation already exists.
-         *
-         * The backend may return 404 when it does not exist.
-         * That is normal for a new consultation.
-         */
-        const response = await fetch(
-          `${API_BASE_URL}/consultations/by-appointment/${appointmentId}`,
-          {
-            method: "GET",
-            headers: getHeaders(),
-          }
-        );
-
-        if (response.ok) {
-          const result = await response.json();
-
-          const consultation =
-            result.consultation ||
-            result.data ||
-            result;
-
-          if (consultation && consultation._id) {
-            setConsultationId(consultation._id);
-
-            setFormData({
-              symptoms: consultation.symptoms || "",
-              diagnosis: consultation.diagnosis || "",
-              clinicalNotes: consultation.clinicalNotes || "",
-              treatmentPlan: consultation.treatmentPlan || "",
-
-              bloodPressure:
-                consultation.vitals?.bloodPressure || "",
-
-              temperature:
-                consultation.vitals?.temperature || "",
-
-              heartRate:
-                consultation.vitals?.heartRate || "",
-
-              respiratoryRate:
-                consultation.vitals?.respiratoryRate || "",
-
-              oxygenSaturation:
-                consultation.vitals?.oxygenSaturation || "",
-
-              weight:
-                consultation.vitals?.weight || "",
-
-              height:
-                consultation.vitals?.height || "",
-            });
-          }
-        } else if (response.status !== 404) {
-          const result = await response.json().catch(() => ({}));
-
-          setError(
-            result.message ||
-              "Unable to load consultation information."
-          );
+      const response = await fetch(
+        `${API_BASE_URL}/consultations/by-appointment/${encodeURIComponent(
+          appointmentId
+        )}`,
+        {
+          headers: getHeaders(),
         }
-      } catch (err) {
-        console.error("Consultation loading error:", err);
+      );
 
-        setError(
-          "Unable to connect to the MeroAsha server."
-        );
-      } finally {
-        setLoading(false);
+      if (response.status === 404) {
+        const result = await response.json().catch(() => ({}));
+
+        // An appointment that exists but has no consultation yet
+        // is a valid state. An unknown appointment is not.
+        if (
+          /appointment not found/i.test(result.message || "")
+        ) {
+          throw new Error(result.message);
+        }
+
+        setConsultationId("");
+        setConsultationStatus("");
+        setFormData({ ...emptyForm });
+        return;
       }
-    };
 
-    loadConsultation();
+      const result = await readResponse(response);
+      const consultation =
+        result.consultation || result.data || result;
+
+      if (!consultation?._id) {
+        throw new Error(
+          "The consultation response did not contain a consultation ID."
+        );
+      }
+
+      applyConsultation(consultation);
+    } catch (err) {
+      setError(err.message || "Unable to load consultation.");
+    } finally {
+      setLoading(false);
+    }
   }, [appointmentId]);
 
-  /*
-   * Create a new consultation.
-   */
-  const createConsultation = async () => {
-    const response = await fetch(
-      `${API_BASE_URL}/consultations`,
-      {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({
-          appointmentId,
-          symptoms: formData.symptoms,
-          diagnosis: formData.diagnosis,
-          clinicalNotes: formData.clinicalNotes,
-          treatmentPlan: formData.treatmentPlan,
+  useEffect(() => {
+    loadConsultation();
+  }, [loadConsultation]);
 
-          vitals: {
-            bloodPressure: formData.bloodPressure,
-            temperature: formData.temperature,
-            heartRate: formData.heartRate,
-            respiratoryRate: formData.respiratoryRate,
-            oxygenSaturation: formData.oxygenSaturation,
-            weight: formData.weight,
-            height: formData.height,
-          },
-        }),
-      }
-    );
+  const makePayload = () => ({
+    appointmentId,
+    symptoms: formData.symptoms,
+    diagnosis: formData.diagnosis,
+    clinicalNotes: formData.clinicalNotes,
+    treatmentPlan: formData.treatmentPlan,
+    vitals: {
+      bloodPressure: formData.bloodPressure,
+      temperature: formData.temperature,
+      heartRate: formData.heartRate,
+      respiratoryRate: formData.respiratoryRate,
+      oxygenSaturation: formData.oxygenSaturation,
+      weight: formData.weight,
+      height: formData.height,
+    },
+  });
 
-    const result = await response.json();
+  const handleSave = async (event) => {
+    event.preventDefault();
 
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Unable to create consultation."
-      );
+    if (consultationStatus === "COMPLETED") {
+      setError("This consultation has already been completed.");
+      return;
     }
-
-    const consultation =
-      result.consultation ||
-      result.data ||
-      result;
-
-    if (consultation?._id) {
-      setConsultationId(consultation._id);
-    }
-
-    return consultation;
-  };
-
-  /*
-   * Update an existing consultation.
-   */
-  const updateConsultation = async () => {
-    const response = await fetch(
-      `${API_BASE_URL}/consultations/${consultationId}`,
-      {
-        method: "PATCH",
-        headers: getHeaders(),
-        body: JSON.stringify({
-          symptoms: formData.symptoms,
-          diagnosis: formData.diagnosis,
-          clinicalNotes: formData.clinicalNotes,
-          treatmentPlan: formData.treatmentPlan,
-
-          vitals: {
-            bloodPressure: formData.bloodPressure,
-            temperature: formData.temperature,
-            heartRate: formData.heartRate,
-            respiratoryRate: formData.respiratoryRate,
-            oxygenSaturation: formData.oxygenSaturation,
-            weight: formData.weight,
-            height: formData.height,
-          },
-        }),
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        result.message || "Unable to update consultation."
-      );
-    }
-
-    return result;
-  };
-
-  /*
-   * Save consultation.
-   */
-  const handleSave = async (e) => {
-    e.preventDefault();
 
     try {
       setSaving(true);
       setError("");
       setMessage("");
 
-      if (!getToken()) {
-        throw new Error(
-          "Authentication token is missing. Please login again."
-        );
+      const response = consultationId
+        ? await fetch(
+            `${API_BASE_URL}/consultations/${consultationId}`,
+            {
+              method: "PATCH",
+              headers: getHeaders(),
+              body: JSON.stringify(makePayload()),
+            }
+          )
+        : await fetch(`${API_BASE_URL}/consultations`, {
+            method: "POST",
+            headers: getHeaders(),
+            body: JSON.stringify(makePayload()),
+          });
+
+      const result = await readResponse(response);
+      const consultation =
+        result.consultation || result.data || result;
+
+      if (consultation?._id) {
+        applyConsultation(consultation);
       }
 
-      if (consultationId) {
-        await updateConsultation();
-
-        setMessage(
-          "Consultation updated successfully."
-        );
-      } else {
-        await createConsultation();
-
-        setMessage(
-          "Consultation started and saved successfully."
-        );
-      }
+      setMessage(
+        result.message || "Consultation saved successfully."
+      );
     } catch (err) {
       console.error("Save consultation error:", err);
-
-      setError(
-        err.message ||
-          "Unable to save consultation."
-      );
+      setError(err.message || "Unable to save consultation.");
     } finally {
       setSaving(false);
     }
   };
 
-  /*
-   * Complete consultation.
-   */
   const handleComplete = async () => {
     if (!consultationId) {
-      setError(
-        "Please save the consultation before completing it."
-      );
+      setError("Save the consultation before completing it.");
       return;
     }
 
-    const confirmed = window.confirm(
-      "Are you sure you want to complete this consultation?"
-    );
-
-    if (!confirmed) {
+    if (
+      !window.confirm(
+        "Are you sure you want to complete this consultation?"
+      )
+    ) {
       return;
     }
 
@@ -320,28 +253,21 @@ const Consultation = () => {
         }
       );
 
-      const result = await response.json();
+      const result = await readResponse(response);
+      const consultation =
+        result.consultation || result.data;
 
-      if (!response.ok) {
-        throw new Error(
-          result.message ||
-            "Unable to complete consultation."
-        );
+      if (consultation?._id) {
+        applyConsultation(consultation);
+      } else {
+        setConsultationStatus("COMPLETED");
       }
 
       setMessage(
-        "Consultation completed successfully."
+        result.message || "Consultation completed successfully."
       );
     } catch (err) {
-      console.error(
-        "Complete consultation error:",
-        err
-      );
-
-      setError(
-        err.message ||
-          "Unable to complete consultation."
-      );
+      setError(err.message || "Unable to complete consultation.");
     } finally {
       setCompleting(false);
     }
@@ -351,348 +277,187 @@ const Consultation = () => {
     return (
       <div className="consultation-page">
         <div className="consultation-loading">
-          <div className="loading-spinner"></div>
           <p>Loading consultation...</p>
         </div>
       </div>
     );
   }
 
+  const isCompleted = consultationStatus === "COMPLETED";
+
   return (
     <div className="consultation-page">
-
-      {/* ================= HEADER ================= */}
-
       <div className="consultation-header">
-
         <div>
-          <p className="page-label">
-            DOCTOR PORTAL
-          </p>
-
-          <h1>
-            Patient Consultation
-          </h1>
-
+          <p className="page-label">DOCTOR PORTAL</p>
+          <h1>Patient Consultation</h1>
           <p className="page-description">
-            Record clinical findings, diagnosis,
-            treatment and patient vitals.
+            Record clinical findings, diagnosis, treatment and patient
+            vitals.
           </p>
         </div>
 
         <div className="consultation-status">
-          <span className="status-dot"></span>
-
-          {consultationId
-            ? "Consultation In Progress"
-            : "Ready to Start"}
+          <span className="status-dot" />
+          {isCompleted
+            ? "Consultation Completed"
+            : consultationId
+              ? "Consultation In Progress"
+              : "Ready to Start"}
         </div>
-
       </div>
 
-
-      {/* ================= ALERTS ================= */}
-
       {error && (
-        <div className="consultation-alert error">
+        <div role="alert" className="consultation-alert error">
           {error}
+          <button type="button" onClick={loadConsultation}>
+            Retry
+          </button>
         </div>
       )}
 
       {message && (
-        <div className="consultation-alert success">
+        <div role="status" className="consultation-alert success">
           {message}
         </div>
       )}
 
-
-      {/* ================= PATIENT ================= */}
-
       <div className="patient-card">
-
-        <div className="patient-avatar">
-          P
-        </div>
+        <div className="patient-avatar">P</div>
 
         <div className="patient-info">
-
-          <h2>
-            Patient Consultation
-          </h2>
-
-          <p>
-            Appointment ID: {appointmentId}
-          </p>
-
+          <h2>Patient Consultation</h2>
+          <p>Appointment ID: {appointmentId}</p>
         </div>
-
       </div>
 
-
       <form onSubmit={handleSave}>
-
-        {/* ================= CLINICAL INFORMATION ================= */}
-
         <section className="consultation-card">
-
           <div className="section-header">
-
             <div>
-              <h2>
-                Clinical Information
-              </h2>
-
+              <h2>Clinical Information</h2>
               <p>
-                Record the patient's current
-                clinical condition.
+                Record the patient's current clinical condition.
               </p>
             </div>
-
           </div>
 
-
           <div className="form-grid">
-
             <div className="form-group full-width">
-
-              <label>
-                Symptoms
-              </label>
-
+              <label htmlFor="symptoms">Symptoms</label>
               <textarea
+                id="symptoms"
                 name="symptoms"
                 value={formData.symptoms}
                 onChange={handleChange}
                 placeholder="Describe patient's symptoms..."
-                rows="4"
+                rows={4}
+                disabled={isCompleted}
               />
-
             </div>
 
-
             <div className="form-group full-width">
-
-              <label>
-                Diagnosis
-              </label>
-
+              <label htmlFor="diagnosis">Diagnosis</label>
               <textarea
+                id="diagnosis"
                 name="diagnosis"
                 value={formData.diagnosis}
                 onChange={handleChange}
                 placeholder="Enter diagnosis..."
-                rows="4"
+                rows={4}
+                disabled={isCompleted}
               />
-
             </div>
 
-
             <div className="form-group full-width">
-
-              <label>
-                Clinical Notes
-              </label>
-
+              <label htmlFor="clinicalNotes">Clinical Notes</label>
               <textarea
+                id="clinicalNotes"
                 name="clinicalNotes"
                 value={formData.clinicalNotes}
                 onChange={handleChange}
                 placeholder="Enter examination findings and clinical observations..."
-                rows="5"
+                rows={5}
+                disabled={isCompleted}
               />
-
             </div>
 
-
             <div className="form-group full-width">
-
-              <label>
-                Treatment Plan
-              </label>
-
+              <label htmlFor="treatmentPlan">Treatment Plan</label>
               <textarea
+                id="treatmentPlan"
                 name="treatmentPlan"
                 value={formData.treatmentPlan}
                 onChange={handleChange}
                 placeholder="Describe recommended treatment and follow-up..."
-                rows="4"
+                rows={4}
+                disabled={isCompleted}
               />
-
             </div>
-
           </div>
-
         </section>
-
-
-        {/* ================= VITALS ================= */}
 
         <section className="consultation-card">
-
           <div className="section-header">
-
             <div>
-
-              <h2>
-                Patient Vitals
-              </h2>
-
-              <p>
-                Enter the latest patient measurements.
-              </p>
-
+              <h2>Patient Vitals</h2>
+              <p>Enter the latest patient measurements.</p>
             </div>
-
           </div>
-
 
           <div className="vitals-grid">
+            {[
+              ["bloodPressure", "Blood Pressure", "120/80 mmHg"],
+              ["temperature", "Temperature", "e.g. 37"],
+              ["heartRate", "Heart Rate", "e.g. 72"],
+              ["respiratoryRate", "Respiratory Rate", "e.g. 16"],
+              ["oxygenSaturation", "Oxygen Saturation", "e.g. 98"],
+              ["weight", "Weight (kg)", "e.g. 65"],
+              ["height", "Height (cm)", "e.g. 170"],
+            ].map(([name, label, placeholder]) => (
+              <div className="form-group" key={name}>
+                <label htmlFor={name}>{label}</label>
 
-            <div className="form-group">
-
-              <label>
-                Blood Pressure
-              </label>
-
-              <input
-                name="bloodPressure"
-                value={formData.bloodPressure}
-                onChange={handleChange}
-                placeholder="120/80 mmHg"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Temperature
-              </label>
-
-              <input
-                name="temperature"
-                value={formData.temperature}
-                onChange={handleChange}
-                placeholder="98.6 °F"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Heart Rate
-              </label>
-
-              <input
-                name="heartRate"
-                value={formData.heartRate}
-                onChange={handleChange}
-                placeholder="72 bpm"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Respiratory Rate
-              </label>
-
-              <input
-                name="respiratoryRate"
-                value={formData.respiratoryRate}
-                onChange={handleChange}
-                placeholder="16 /min"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Oxygen Saturation
-              </label>
-
-              <input
-                name="oxygenSaturation"
-                value={formData.oxygenSaturation}
-                onChange={handleChange}
-                placeholder="98%"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Weight
-              </label>
-
-              <input
-                name="weight"
-                value={formData.weight}
-                onChange={handleChange}
-                placeholder="65 kg"
-              />
-
-            </div>
-
-
-            <div className="form-group">
-
-              <label>
-                Height
-              </label>
-
-              <input
-                name="height"
-                value={formData.height}
-                onChange={handleChange}
-                placeholder="170 cm"
-              />
-
-            </div>
-
+                <input
+                  id={name}
+                  name={name}
+                  value={formData[name]}
+                  onChange={handleChange}
+                  placeholder={placeholder}
+                  disabled={isCompleted}
+                  inputMode={
+                    name === "bloodPressure" ? "text" : "decimal"
+                  }
+                />
+              </div>
+            ))}
           </div>
-
         </section>
 
-
-        {/* ================= ACTIONS ================= */}
-
         <div className="consultation-actions">
-
           <button
             type="button"
             className="secondary-button"
-            onClick={() =>
-              navigate("/doctor/dashboard")
-            }
+            onClick={() => navigate("/doctor/dashboard")}
           >
             Back to Dashboard
           </button>
 
+          {!isCompleted && (
+            <button
+              type="submit"
+              className="primary-button"
+              disabled={saving || completing}
+            >
+              {saving
+                ? "Saving..."
+                : consultationId
+                  ? "Save Consultation"
+                  : "Start & Save Consultation"}
+            </button>
+          )}
 
-          <button
-            type="submit"
-            className="primary-button"
-            disabled={saving || completing}
-          >
-            {saving
-              ? "Saving..."
-              : consultationId
-                ? "Update Consultation"
-                : "Start & Save Consultation"}
-          </button>
-
-
-          {consultationId && (
+          {consultationId && !isCompleted && (
             <button
               type="button"
               className="complete-button"
@@ -704,11 +469,8 @@ const Consultation = () => {
                 : "Complete Consultation"}
             </button>
           )}
-
         </div>
-
       </form>
-
     </div>
   );
 };

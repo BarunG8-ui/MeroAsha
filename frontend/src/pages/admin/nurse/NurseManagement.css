@@ -1,0 +1,262 @@
+.nurse-management {
+  padding: 24px;
+  color: #1e293b;
+}
+
+.nurse-management-header,
+.nurse-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.nurse-management-header h1 {
+  margin: 0 0 6px;
+}
+
+.nurse-management-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.nurse-panel {
+  margin-top: 24px;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.nurse-panel h2 {
+  margin: 0 0 20px;
+  font-size: 19px;
+}
+
+.nurse-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.nurse-stat-card {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.nurse-stat-card span {
+  display: block;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.nurse-stat-card strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 27px;
+}
+
+.nurse-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.nurse-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nurse-form-grid input,
+.nurse-form-grid select,
+.nurse-filters input,
+.nurse-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.nurse-primary-btn,
+.nurse-refresh-btn,
+.nurse-activate-btn,
+.nurse-deactivate-btn {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.nurse-primary-btn {
+  margin-top: 20px;
+  background: #087f8c;
+  color: #fff;
+}
+
+.nurse-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.nurse-refresh-btn {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.nurse-alert {
+  margin-top: 18px;
+  padding: 12px 15px;
+  border-radius: 7px;
+}
+
+.nurse-alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.nurse-alert-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.nurse-form-note,
+.nurse-empty {
+  color: #64748b;
+}
+
+.nurse-list-header h2 {
+  margin: 0;
+}
+
+.nurse-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.nurse-filters input {
+  min-width: 230px;
+}
+
+.nurse-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.nurse-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.nurse-table th,
+.nurse-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  font-size: 13px;
+}
+
+.nurse-table th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+.nurse-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.nurse-status.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.nurse-status.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.nurse-activate-btn {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.nurse-deactivate-btn {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 700px) {
+  .nurse-management {
+    padding: 14px;
+  }
+
+  .nurse-stat-grid,
+  .nurse-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-filters {
+    width: 100%;
+  }
+
+  .nurse-filters input,
+  .nurse-filters select {
+    min-width: 100%;
+  }
+}
+
+/* Nurse edit functionality */
+.nurse-edit-panel {
+  border-color: #99d5d9;
+  background: #faffff;
+}
+
+.nurse-edit-panel .nurse-list-header p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.nurse-action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nurse-edit-btn {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.nurse-edit-btn:hover {
+  background: #bfdbfe;
+}
+
+.nurse-edit-panel button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

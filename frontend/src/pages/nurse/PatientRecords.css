@@ -1,0 +1,385 @@
+
+/* =========================================
+   NURSE PATIENT MEDICAL RECORDS
+========================================= */
+
+.nurse-patient-records {
+  padding: 24px;
+  color: #1f2937;
+  min-height: 100%;
+  background: #f8fafc;
+}
+
+/* Header */
+
+.nurse-records-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.nurse-records-header h1 {
+  margin: 0 0 6px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.nurse-records-header p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.nurse-record-refresh {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.nurse-record-refresh:hover {
+  background: #1d4ed8;
+}
+
+.nurse-record-refresh:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Main Layout */
+
+.nurse-records-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* Patient Directory */
+
+.nurse-patient-directory,
+.nurse-record-details {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.nurse-directory-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.nurse-directory-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  color: #111827;
+}
+
+.nurse-directory-heading span {
+  background: #eff6ff;
+  color: #2563eb;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Search */
+
+.nurse-patient-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.nurse-patient-search:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+/* Patient List */
+
+.nurse-patient-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 600px;
+  overflow-y: auto;
+}
+
+.nurse-patient-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 13px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nurse-patient-item:hover,
+.nurse-patient-item.active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.nurse-patient-item strong {
+  color: #111827;
+  font-size: 14px;
+}
+
+.nurse-patient-item span,
+.nurse-patient-item small {
+  color: #6b7280;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Selected Patient Header */
+
+.nurse-record-patient-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.nurse-record-patient-heading h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  color: #111827;
+}
+
+.nurse-record-patient-heading p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.nurse-readonly-label {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #ecfdf5;
+  color: #047857;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Record Sections */
+
+.nurse-record-section {
+  margin-bottom: 25px;
+}
+
+.nurse-record-section h3 {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 17px;
+  font-weight: 650;
+  color: #1f2937;
+}
+
+/* Information Grid */
+
+.nurse-record-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* Information Cards */
+
+.nurse-record-info-card {
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 9px;
+  background: #ffffff;
+  min-width: 0;
+  transition: box-shadow 0.2s ease;
+}
+
+.nurse-record-info-card:hover {
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.05);
+}
+
+.nurse-record-info-card > span {
+  display: block;
+  margin-bottom: 7px;
+  color: #6b7280;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.nurse-record-info-card p {
+  margin: 0;
+  color: #111827;
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+
+/* Loading and Empty States */
+
+.nurse-record-message,
+.nurse-record-empty {
+  padding: 24px;
+  color: #6b7280;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.nurse-record-empty h2 {
+  color: #374151;
+  margin-bottom: 8px;
+}
+
+/* Error Message */
+
+.nurse-record-error {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 14px;
+}
+
+/* Consultation History */
+
+.nurse-consultation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nurse-consultation-card {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.nurse-consultation-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.nurse-consultation-heading strong {
+  color: #1f2937;
+  font-size: 14px;
+}
+
+.nurse-consultation-heading span {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.nurse-consultation-field {
+  margin-top: 12px;
+}
+
+.nurse-consultation-field strong {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nurse-consultation-field p {
+  margin: 5px 0 0;
+  color: #111827;
+  font-size: 14px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+/* Security Notice */
+
+.nurse-records-security-note {
+  margin-top: 20px;
+  padding: 12px 15px;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  background: #eff6ff;
+  color: #1e40af;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* Tablet */
+
+@media (max-width: 900px) {
+  .nurse-records-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-patient-list {
+    max-height: 300px;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 600px) {
+  .nurse-patient-records {
+    padding: 14px;
+  }
+
+  .nurse-records-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nurse-records-header h1 {
+    font-size: 22px;
+  }
+
+  .nurse-record-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .nurse-record-patient-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .nurse-patient-directory,
+  .nurse-record-details {
+    padding: 15px;
+  }
+}

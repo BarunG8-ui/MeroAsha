@@ -1,5 +1,7 @@
+
 const mongoose = require("mongoose");
 const Department = require("../models/Department");
+const emitReportsUpdated = require("../utils/reportEvents");
 
 // ============================================================
 // CREATE DEPARTMENT
@@ -47,6 +49,9 @@ const createDepartment = async (req, res, next) => {
       contactNumber: contactNumber?.trim() || "",
       active: true,
     });
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "Department", "created");
 
     return res.status(201).json({
       success: true,
@@ -166,6 +171,9 @@ const updateDepartment = async (req, res, next) => {
 
     await department.save();
 
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "Department", "updated");
+
     return res.json({
       success: true,
       message: "Department updated successfully",
@@ -213,6 +221,9 @@ const updateDepartmentStatus = async (req, res, next) => {
         message: "Department not found",
       });
     }
+
+    // Notify admin reports dashboard
+    emitReportsUpdated(req, "Department", "status_updated");
 
     return res.json({
       success: true,

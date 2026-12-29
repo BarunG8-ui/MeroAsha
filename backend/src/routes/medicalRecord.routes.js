@@ -110,20 +110,11 @@ router.get(
 /*
 ============================================================
 GET PATIENT MEDICAL RECORD
-============================================================
 
-Patient:
-    Own record
+Patient: Own record
+Doctor/Admin: Authorized access
 
-Doctor:
-    Any patient
-
-Admin:
-    Any patient
-
-Nurse:
-    View only
-
+Nurses use the department-restricted endpoint under /api/nurses.
 ============================================================
 */
 
@@ -133,8 +124,7 @@ router.get(
   authorizeRoles(
     "PATIENT",
     "DOCTOR",
-    "ADMIN",
-    "NURSE"
+    "ADMIN"
   ),
   getPatientMedicalRecord
 );

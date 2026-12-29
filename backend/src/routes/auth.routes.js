@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const {
@@ -10,12 +11,32 @@ const {
   authenticate
 } = require("../middleware/auth.middleware");
 
+const {
+  loginLimiter,
+  registerLimiter
+} = require("../middleware/authRateLimit.middleware");
+
 const router = express.Router();
 
-router.post("/register", register);
+// User registration
+router.post(
+  "/register",
+  registerLimiter,
+  register
+);
 
-router.post("/login", login);
+// User login
+router.post(
+  "/login",
+  loginLimiter,
+  login
+);
 
-router.get("/me", authenticate, getCurrentUser);
+// Get currently authenticated user
+router.get(
+  "/me",
+  authenticate,
+  getCurrentUser
+);
 
 module.exports = router;

@@ -1,0 +1,23 @@
+.patient-lab-page{max-width:1200px;margin:0 auto;padding:32px 24px;color:#172033}
+.patient-lab-header,.patient-lab-section-heading,.patient-lab-request-top,.patient-lab-report,.patient-lab-modal-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.patient-lab-header{margin-bottom:26px}.patient-lab-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.5px;color:#3974c6}
+.patient-lab-header h1{font-size:30px;margin:7px 0}.patient-lab-header p,.patient-lab-section-heading p{color:#718096;margin:5px 0}
+.patient-lab-refresh,.patient-lab-report button,.patient-lab-error button{border:0;border-radius:9px;padding:10px 16px;background:#245fba;color:white;cursor:pointer}
+.patient-lab-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:30px}
+.patient-lab-stats article,.patient-lab-request,.patient-lab-report,.patient-lab-empty{background:white;border:1px solid #e5eaf1;border-radius:13px;padding:19px}
+.patient-lab-stats article span{display:block;color:#718096;font-size:13px}.patient-lab-stats strong{display:block;font-size:27px;margin-top:8px}
+.patient-lab-section{margin:28px 0}.patient-lab-section-heading{margin-bottom:14px}.patient-lab-section-heading h2{font-size:20px;margin:0}.patient-lab-section-heading>span{color:#64748b;font-size:13px}
+.patient-lab-list{display:grid;gap:14px}.patient-lab-request-top h3,.patient-lab-report h3{margin:0 0 5px}.patient-lab-request small,.patient-lab-report p{color:#718096}
+.patient-lab-status{font-size:11px;font-weight:800;padding:7px 10px;border-radius:20px;background:#edf2f7;color:#475569}
+.status-completed{background:#dcfce7;color:#166534}.status-cancelled{background:#fee2e2;color:#991b1b}.status-processing{background:#dbeafe;color:#1d4ed8}
+.patient-lab-test-list{margin-top:15px;border-top:1px solid #edf0f4}.patient-lab-test{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f4}
+.patient-lab-test strong,.patient-lab-test small{display:block}.patient-lab-test small{margin-top:4px}.patient-lab-test>span{font-size:12px;color:#64748b}
+.patient-lab-meta,.patient-lab-notes{font-size:13px;color:#64748b}.patient-lab-report-grid{display:grid;gap:12px}.patient-lab-report{justify-content:flex-start}.patient-lab-report-icon{background:#eaf2ff;color:#245fba;border-radius:10px;padding:13px;font-weight:800}
+.patient-lab-report-content{flex:1}.patient-lab-report-content h3{font-size:16px}.patient-lab-report-content p{font-size:12px;margin:5px 0}
+.patient-lab-empty,.patient-lab-message{color:#64748b;text-align:center;padding:28px}.patient-lab-error{padding:18px;border-radius:10px;background:#fff1f2;color:#9f1239;display:flex;justify-content:space-between;gap:12px}
+.patient-lab-modal-backdrop{position:fixed;inset:0;background:#0f172a99;display:grid;place-items:center;padding:20px;z-index:1000}
+.patient-lab-modal{background:white;border-radius:16px;padding:24px;width:min(680px,100%);max-height:85vh;overflow:auto}.patient-lab-modal-heading{margin-bottom:18px}.patient-lab-modal-heading h2{margin:6px 0}.patient-lab-modal-heading button{border:0;background:#eef2f7;border-radius:8px;font-size:23px;width:36px;height:36px;cursor:pointer}
+.patient-lab-result{margin:20px 0}.patient-lab-result-table>div{display:grid;grid-template-columns:1.5fr 1fr .7fr 1fr;gap:8px;padding:10px;border-bottom:1px solid #e5eaf1;font-size:13px}
+.patient-lab-result pre{white-space:pre-wrap;background:#f8fafc;padding:14px;border-radius:8px;overflow:auto}
+.patient-lab-disclaimer{padding:12px;background:#f8fafc;border-radius:8px;color:#64748b;font-size:12px}
+@media(max-width:650px){.patient-lab-page{padding:20px 14px}.patient-lab-header{align-items:flex-start;flex-direction:column}.patient-lab-stats{gap:8px}.patient-lab-stats article{padding:12px}.patient-lab-stats strong{font-size:22px}.patient-lab-report{align-items:flex-start;flex-wrap:wrap}.patient-lab-result-table>div{grid-template-columns:1fr 1fr}}

@@ -9,3 +9,20 @@ build/
 coverage/
 .vscode/
 .idea/
+
+# Temporary development backups
+backend/backups/
+*.backup
+*.bak
+*.backup.*
+*.bak.*
+*.before_*
+
+# Local diagnostic and credential-reset scripts
+backend/check-user.cjs
+backend/scripts/resetLabPassword.js
+
+# All temporary backup variants
+*.backup*
+*.bak*
+*.before_*

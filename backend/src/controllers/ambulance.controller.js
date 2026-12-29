@@ -1,69 +1,90 @@
+
+const mongoose = require("mongoose");
 const Ambulance = require("../models/Ambulance");
 const AmbulanceDriver = require("../models/AmbulanceDriver");
 
-// Generate unique ambulance ID
-const generateAmbulanceId = () => {
-  return `AMB-${Math.floor(100000 + Math.random() * 900000)}`;
+const generateId = (prefix) =>
+  `${prefix}-${Math.floor(100000 + Math.random() * 900000)}`;
+
+const generateUniqueId = async (Model, field, prefix) => {
+  let value;
+  let exists = true;
+
+  while (exists) {
+    value = generateId(prefix);
+    exists = await Model.exists({ [field]: value });
+  }
+
+  return value;
 };
 
-// Generate unique driver ID
-const generateDriverId = () => {
-  return `DRV-${Math.floor(100000 + Math.random() * 900000)}`;
-};
-
-// --------------------------------------------------
-// AMBULANCE
-// --------------------------------------------------
-
-// Create ambulance
+// CREATE AMBULANCE
 const createAmbulance = async (req, res, next) => {
   try {
     const {
       vehicleNumber,
       ambulanceType,
-      capacity,
       equipment,
+      capacity,
       currentLocation,
-    } = req.body;
+    } = req.body || {};
 
-    if (!vehicleNumber || !ambulanceType) {
-      const error = new Error(
-        "Vehicle number and ambulance type are required"
-      );
-      error.statusCode = 400;
-      return next(error);
+    if (
+      typeof vehicleNumber !== "string" ||
+      !vehicleNumber.trim() ||
+      !ambulanceType
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Vehicle number and ambulance type are required.",
+      });
     }
 
-    const existingAmbulance = await Ambulance.findOne({
-      vehicleNumber: vehicleNumber.toUpperCase(),
+    const validTypes = [
+      "BASIC_LIFE_SUPPORT",
+      "ADVANCED_LIFE_SUPPORT",
+      "PATIENT_TRANSPORT",
+      "NEONATAL",
+    ];
+
+    if (!validTypes.includes(ambulanceType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance type.",
+      });
+    }
+
+    const normalizedVehicleNumber = vehicleNumber.trim().toUpperCase();
+
+    const existing = await Ambulance.findOne({
+      vehicleNumber: normalizedVehicleNumber,
     });
 
-    if (existingAmbulance) {
-      const error = new Error(
-        "An ambulance with this vehicle number already exists"
-      );
-      error.statusCode = 409;
-      return next(error);
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: "Vehicle number already exists.",
+      });
     }
 
-    let ambulanceId;
-
-    do {
-      ambulanceId = generateAmbulanceId();
-    } while (await Ambulance.exists({ ambulanceId }));
+    const ambulanceId = await generateUniqueId(
+      Ambulance,
+      "ambulanceId",
+      "AMB"
+    );
 
     const ambulance = await Ambulance.create({
       ambulanceId,
-      vehicleNumber: vehicleNumber.toUpperCase(),
+      vehicleNumber: normalizedVehicleNumber,
       ambulanceType,
-      capacity: capacity || 1,
-      equipment: equipment || [],
+      equipment: Array.isArray(equipment) ? equipment : [],
+      capacity: capacity === undefined ? 1 : capacity,
       currentLocation: currentLocation || {},
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
-      message: "Ambulance created successfully",
+      message: "Ambulance created successfully.",
       data: ambulance,
     });
   } catch (error) {
@@ -71,28 +92,30 @@ const createAmbulance = async (req, res, next) => {
   }
 };
 
-// Get all ambulances
+// GET ALL AMBULANCES
 const getAmbulances = async (req, res, next) => {
   try {
+    const { status, ambulanceType, active } = req.query;
     const filter = {};
 
-    if (req.query.status) {
-      filter.status = req.query.status;
-    }
+    if (status) filter.status = status;
+    if (ambulanceType) filter.ambulanceType = ambulanceType;
 
-    if (req.query.ambulanceType) {
-      filter.ambulanceType = req.query.ambulanceType;
-    }
-
-    if (req.query.active !== undefined) {
-      filter.active = req.query.active === "true";
+    if (active !== undefined) {
+      if (!["true", "false"].includes(active)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid active filter.",
+        });
+      }
+      filter.active = active === "true";
     }
 
     const ambulances = await Ambulance.find(filter)
       .populate("driverId")
       .sort({ createdAt: -1 });
 
-    res.status(200).json({
+    return res.json({
       success: true,
       count: ambulances.length,
       data: ambulances,
@@ -102,17 +125,17 @@ const getAmbulances = async (req, res, next) => {
   }
 };
 
-// Get available ambulances
+// GET AVAILABLE AMBULANCES
 const getAvailableAmbulances = async (req, res, next) => {
   try {
     const ambulances = await Ambulance.find({
-      active: true,
       status: "AVAILABLE",
+      active: true,
     })
       .populate("driverId")
       .sort({ createdAt: 1 });
 
-    res.status(200).json({
+    return res.json({
       success: true,
       count: ambulances.length,
       data: ambulances,
@@ -122,64 +145,107 @@ const getAvailableAmbulances = async (req, res, next) => {
   }
 };
 
-// Get ambulance by ID
+// GET AMBULANCE BY ID
 const getAmbulanceById = async (req, res, next) => {
   try {
-    const ambulance = await Ambulance.findById(req.params.id)
-      .populate("driverId");
+    const { id } = req.params;
 
-    if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance ID.",
+      });
     }
 
-    res.status(200).json({
-      success: true,
-      data: ambulance,
-    });
+    const ambulance = await Ambulance.findById(id).populate("driverId");
+
+    if (!ambulance) {
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
+    }
+
+    return res.json({ success: true, data: ambulance });
   } catch (error) {
     next(error);
   }
 };
 
-// Update ambulance
+// UPDATE AMBULANCE
 const updateAmbulance = async (req, res, next) => {
   try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance ID.",
+      });
+    }
+
     const allowedFields = [
+      "vehicleNumber",
       "ambulanceType",
-      "capacity",
       "equipment",
+      "capacity",
       "currentLocation",
       "active",
     ];
 
-    const updateData = {};
+    const updates = {};
 
     for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updateData[field] = req.body[field];
+      if (req.body?.[field] !== undefined) {
+        updates[field] = req.body[field];
       }
+    }
+
+    if (updates.vehicleNumber !== undefined) {
+      if (
+        typeof updates.vehicleNumber !== "string" ||
+        !updates.vehicleNumber.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid vehicle number.",
+        });
+      }
+
+      updates.vehicleNumber = updates.vehicleNumber.trim().toUpperCase();
+    }
+
+    if (
+      updates.ambulanceType !== undefined &&
+      ![
+        "BASIC_LIFE_SUPPORT",
+        "ADVANCED_LIFE_SUPPORT",
+        "PATIENT_TRANSPORT",
+        "NEONATAL",
+      ].includes(updates.ambulanceType)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance type.",
+      });
     }
 
     const ambulance = await Ambulance.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      {
-        new: true,
-        runValidators: true,
-      }
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
     ).populate("driverId");
 
     if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
     }
 
-    res.status(200).json({
+    return res.json({
       success: true,
-      message: "Ambulance updated successfully",
+      message: "Ambulance updated successfully.",
       data: ambulance,
     });
   } catch (error) {
@@ -187,117 +253,114 @@ const updateAmbulance = async (req, res, next) => {
   }
 };
 
-// Assign driver to ambulance
+// ASSIGN DRIVER
 const assignDriver = async (req, res, next) => {
   try {
-    const { driverId } = req.body;
+    const { id } = req.params;
+    const { driverId } = req.body || {};
 
-    if (!driverId) {
-      const error = new Error("Driver ID is required");
-      error.statusCode = 400;
-      return next(error);
+    if (
+      !mongoose.isValidObjectId(id) ||
+      !mongoose.isValidObjectId(driverId)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid ambulance and driver IDs are required.",
+      });
     }
 
-    const ambulance = await Ambulance.findById(req.params.id);
-
+    const ambulance = await Ambulance.findById(id);
     if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
+    }
+
+    if (!ambulance.active || ambulance.status !== "AVAILABLE") {
+      return res.status(409).json({
+        success: false,
+        message: "Only active, available ambulances can be assigned.",
+      });
     }
 
     const driver = await AmbulanceDriver.findById(driverId);
-
-    if (!driver) {
-      const error = new Error("Driver not found");
-      error.statusCode = 404;
-      return next(error);
-    }
-
-    if (!driver.active) {
-      const error = new Error("Driver is inactive");
-      error.statusCode = 400;
-      return next(error);
+    if (!driver || !driver.active) {
+      return res.status(404).json({
+        success: false,
+        message: "Active driver not found.",
+      });
     }
 
     if (
-      driver.availabilityStatus === "ON_TRIP" ||
-      driver.availabilityStatus === "UNAVAILABLE"
+      !["AVAILABLE", "ON_DUTY"].includes(driver.availabilityStatus)
     ) {
-      const error = new Error(
-        "Driver is currently unavailable"
-      );
-      error.statusCode = 400;
-      return next(error);
+      return res.status(409).json({
+        success: false,
+        message: "Driver is not available for assignment.",
+      });
     }
 
-    // Remove driver from another ambulance
-    await Ambulance.updateMany(
-      {
-        driverId: driver._id,
-        _id: { $ne: ambulance._id },
-      },
-      {
-        $set: {
-          driverId: null,
-        },
-      }
-    );
+    const alreadyAssigned = await Ambulance.findOne({
+      driverId: driver._id,
+      _id: { $ne: ambulance._id },
+      active: true,
+    });
+
+    if (alreadyAssigned) {
+      return res.status(409).json({
+        success: false,
+        message: "Driver is already assigned to another ambulance.",
+      });
+    }
 
     ambulance.driverId = driver._id;
     await ambulance.save();
 
-    driver.availabilityStatus = "ON_DUTY";
-    await driver.save();
-
-    const updatedAmbulance = await Ambulance.findById(
-      ambulance._id
-    ).populate("driverId");
-
-    res.status(200).json({
+    return res.json({
       success: true,
-      message: "Driver assigned successfully",
-      data: updatedAmbulance,
+      message: "Driver assigned successfully.",
+      data: await ambulance.populate("driverId"),
     });
   } catch (error) {
     next(error);
   }
 };
 
-// Remove driver from ambulance
+// REMOVE DRIVER
 const removeDriver = async (req, res, next) => {
   try {
-    const ambulance = await Ambulance.findById(req.params.id);
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance ID.",
+      });
+    }
+
+    const ambulance = await Ambulance.findById(id);
 
     if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
     }
 
-    if (!ambulance.driverId) {
-      const error = new Error(
-        "No driver is currently assigned"
-      );
-      error.statusCode = 400;
-      return next(error);
+    if (["DISPATCHED", "ON_TRIP"].includes(ambulance.status)) {
+      return res.status(409).json({
+        success: false,
+        message: "Cannot remove a driver while the ambulance is on a trip.",
+      });
     }
-
-    const driver = await AmbulanceDriver.findById(
-      ambulance.driverId
-    );
 
     ambulance.driverId = null;
     await ambulance.save();
 
-    if (driver) {
-      driver.availabilityStatus = "AVAILABLE";
-      await driver.save();
-    }
-
-    res.status(200).json({
+    return res.json({
       success: true,
-      message: "Driver removed successfully",
+      message: "Driver removed successfully.",
       data: ambulance,
     });
   } catch (error) {
@@ -305,10 +368,11 @@ const removeDriver = async (req, res, next) => {
   }
 };
 
-// Update ambulance status
+// UPDATE AMBULANCE STATUS
 const updateAmbulanceStatus = async (req, res, next) => {
   try {
-    const { status } = req.body;
+    const { id } = req.params;
+    const { status } = req.body || {};
 
     const allowedStatuses = [
       "AVAILABLE",
@@ -320,49 +384,37 @@ const updateAmbulanceStatus = async (req, res, next) => {
     ];
 
     if (!allowedStatuses.includes(status)) {
-      const error = new Error("Invalid ambulance status");
-      error.statusCode = 400;
-      return next(error);
+      return res.status(400).json({
+        success: false,
+        message: "Invalid ambulance status.",
+      });
     }
 
-    const ambulance = await Ambulance.findById(
-      req.params.id
-    );
+    const ambulance = await Ambulance.findById(id);
 
     if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
+    }
+
+    if (
+      ["DISPATCHED", "ON_TRIP"].includes(ambulance.status) &&
+      ["AVAILABLE", "MAINTENANCE", "UNAVAILABLE"].includes(status)
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "Update the associated emergency trip before changing this status.",
+      });
     }
 
     ambulance.status = status;
     await ambulance.save();
 
-    // Keep driver status synchronized
-    if (ambulance.driverId) {
-      const driver = await AmbulanceDriver.findById(
-        ambulance.driverId
-      );
-
-      if (driver) {
-        if (status === "ON_TRIP") {
-          driver.availabilityStatus = "ON_TRIP";
-        } else if (status === "AVAILABLE") {
-          driver.availabilityStatus = "ON_DUTY";
-        } else if (
-          status === "MAINTENANCE" ||
-          status === "UNAVAILABLE"
-        ) {
-          driver.availabilityStatus = "UNAVAILABLE";
-        }
-
-        await driver.save();
-      }
-    }
-
-    res.status(200).json({
+    return res.json({
       success: true,
-      message: "Ambulance status updated successfully",
+      message: "Ambulance status updated successfully.",
       data: ambulance,
     });
   } catch (error) {
@@ -370,59 +422,56 @@ const updateAmbulanceStatus = async (req, res, next) => {
   }
 };
 
-// Update ambulance location
+// UPDATE AMBULANCE LOCATION
 const updateAmbulanceLocation = async (req, res, next) => {
   try {
-    const {
-      address,
-      latitude,
-      longitude,
-    } = req.body;
+    const { id } = req.params;
+    const { address, latitude, longitude } = req.body || {};
 
     if (
       latitude !== undefined &&
-      (latitude < -90 || latitude > 90)
+      (typeof latitude !== "number" || latitude < -90 || latitude > 90)
     ) {
-      const error = new Error("Invalid latitude");
-      error.statusCode = 400;
-      return next(error);
+      return res.status(400).json({
+        success: false,
+        message: "Latitude must be between -90 and 90.",
+      });
     }
 
     if (
       longitude !== undefined &&
-      (longitude < -180 || longitude > 180)
+      (typeof longitude !== "number" || longitude < -180 || longitude > 180)
     ) {
-      const error = new Error("Invalid longitude");
-      error.statusCode = 400;
-      return next(error);
+      return res.status(400).json({
+        success: false,
+        message: "Longitude must be between -180 and 180.",
+      });
     }
 
-    const ambulance = await Ambulance.findByIdAndUpdate(
-      req.params.id,
-      {
-        currentLocation: {
-          address: address || "",
-          latitude:
-            latitude !== undefined ? latitude : null,
-          longitude:
-            longitude !== undefined ? longitude : null,
-        },
-      },
-      {
-        new: true,
-        runValidators: true,
-      }
-    );
+    const ambulance = await Ambulance.findById(id);
 
     if (!ambulance) {
-      const error = new Error("Ambulance not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Ambulance not found.",
+      });
     }
 
-    res.status(200).json({
+    if (address !== undefined) {
+      ambulance.currentLocation.address = address;
+    }
+    if (latitude !== undefined) {
+      ambulance.currentLocation.latitude = latitude;
+    }
+    if (longitude !== undefined) {
+      ambulance.currentLocation.longitude = longitude;
+    }
+
+    await ambulance.save();
+
+    return res.json({
       success: true,
-      message: "Ambulance location updated successfully",
+      message: "Ambulance location updated successfully.",
       data: ambulance,
     });
   } catch (error) {
@@ -430,11 +479,7 @@ const updateAmbulanceLocation = async (req, res, next) => {
   }
 };
 
-// --------------------------------------------------
-// AMBULANCE DRIVER
-// --------------------------------------------------
-
-// Create driver
+// CREATE DRIVER
 const createDriver = async (req, res, next) => {
   try {
     const {
@@ -444,47 +489,54 @@ const createDriver = async (req, res, next) => {
       licenseExpiryDate,
       address,
       remarks,
-    } = req.body;
+    } = req.body || {};
 
-    if (!name || !phone || !licenseNumber) {
-      const error = new Error(
-        "Name, phone and license number are required"
-      );
-      error.statusCode = 400;
-      return next(error);
+    if (
+      typeof name !== "string" ||
+      !name.trim() ||
+      typeof phone !== "string" ||
+      !phone.trim() ||
+      typeof licenseNumber !== "string" ||
+      !licenseNumber.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Driver name, phone and license number are required.",
+      });
     }
 
-    const existingDriver = await AmbulanceDriver.findOne({
-      licenseNumber: licenseNumber.toUpperCase(),
+    const normalizedLicense = licenseNumber.trim().toUpperCase();
+
+    const existing = await AmbulanceDriver.findOne({
+      licenseNumber: normalizedLicense,
     });
 
-    if (existingDriver) {
-      const error = new Error(
-        "A driver with this license number already exists"
-      );
-      error.statusCode = 409;
-      return next(error);
+    if (existing) {
+      return res.status(409).json({
+        success: false,
+        message: "License number already exists.",
+      });
     }
 
-    let driverId;
-
-    do {
-      driverId = generateDriverId();
-    } while (await AmbulanceDriver.exists({ driverId }));
+    const driverId = await generateUniqueId(
+      AmbulanceDriver,
+      "driverId",
+      "DRV"
+    );
 
     const driver = await AmbulanceDriver.create({
       driverId,
-      name,
-      phone,
-      licenseNumber: licenseNumber.toUpperCase(),
+      name: name.trim(),
+      phone: phone.trim(),
+      licenseNumber: normalizedLicense,
       licenseExpiryDate: licenseExpiryDate || null,
       address: address || "",
       remarks: remarks || "",
     });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
-      message: "Ambulance driver created successfully",
+      message: "Driver created successfully.",
       data: driver,
     });
   } catch (error) {
@@ -492,24 +544,31 @@ const createDriver = async (req, res, next) => {
   }
 };
 
-// Get all drivers
+// GET DRIVERS
 const getDrivers = async (req, res, next) => {
   try {
+    const { availabilityStatus, active } = req.query;
     const filter = {};
 
-    if (req.query.availabilityStatus) {
-      filter.availabilityStatus =
-        req.query.availabilityStatus;
+    if (availabilityStatus) {
+      filter.availabilityStatus = availabilityStatus;
     }
 
-    if (req.query.active !== undefined) {
-      filter.active = req.query.active === "true";
+    if (active !== undefined) {
+      if (!["true", "false"].includes(active)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid active filter.",
+        });
+      }
+      filter.active = active === "true";
     }
 
-    const drivers = await AmbulanceDriver.find(filter)
-      .sort({ createdAt: -1 });
+    const drivers = await AmbulanceDriver.find(filter).sort({
+      createdAt: -1,
+    });
 
-    res.status(200).json({
+    return res.json({
       success: true,
       count: drivers.length,
       data: drivers,
@@ -519,12 +578,22 @@ const getDrivers = async (req, res, next) => {
   }
 };
 
-// Update driver
+// UPDATE DRIVER
 const updateDriver = async (req, res, next) => {
   try {
+    const { id } = req.params;
+
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid driver ID.",
+      });
+    }
+
     const allowedFields = [
       "name",
       "phone",
+      "licenseNumber",
       "licenseExpiryDate",
       "address",
       "availabilityStatus",
@@ -532,32 +601,44 @@ const updateDriver = async (req, res, next) => {
       "remarks",
     ];
 
-    const updateData = {};
+    const updates = {};
 
     for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updateData[field] = req.body[field];
+      if (req.body?.[field] !== undefined) {
+        updates[field] = req.body[field];
       }
+    }
+
+    if (updates.licenseNumber !== undefined) {
+      if (
+        typeof updates.licenseNumber !== "string" ||
+        !updates.licenseNumber.trim()
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid license number.",
+        });
+      }
+
+      updates.licenseNumber = updates.licenseNumber.trim().toUpperCase();
     }
 
     const driver = await AmbulanceDriver.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      {
-        new: true,
-        runValidators: true,
-      }
+      id,
+      { $set: updates },
+      { new: true, runValidators: true }
     );
 
     if (!driver) {
-      const error = new Error("Driver not found");
-      error.statusCode = 404;
-      return next(error);
+      return res.status(404).json({
+        success: false,
+        message: "Driver not found.",
+      });
     }
 
-    res.status(200).json({
+    return res.json({
       success: true,
-      message: "Driver updated successfully",
+      message: "Driver updated successfully.",
       data: driver,
     });
   } catch (error) {
@@ -575,7 +656,6 @@ module.exports = {
   removeDriver,
   updateAmbulanceStatus,
   updateAmbulanceLocation,
-
   createDriver,
   getDrivers,
   updateDriver,

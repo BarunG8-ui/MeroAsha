@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const {
@@ -19,9 +20,9 @@ const {
 
 const router = express.Router();
 
-
 // ============================================================
 // CREATE QUEUE
+// POST /api/queue
 // ============================================================
 
 router.post(
@@ -31,9 +32,9 @@ router.post(
   createQueue
 );
 
-
 // ============================================================
 // PATIENT - MY QUEUE
+// GET /api/queue/my
 // ============================================================
 
 router.get(
@@ -43,9 +44,35 @@ router.get(
   getMyQueue
 );
 
+// ============================================================
+// DOCTOR - MY QUEUE
+// GET /api/queue/doctor/my
+// ============================================================
+
+router.get(
+  "/doctor/my",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  (req, res, next) => {
+    const doctorId = req.user?.doctorId;
+
+    if (!doctorId) {
+      return res.status(404).json({
+        success: false,
+        message:
+          "Doctor profile not found for the logged-in account.",
+      });
+    }
+
+    req.params.doctorId = doctorId.toString();
+
+    return getDoctorQueue(req, res, next);
+  }
+);
 
 // ============================================================
-// DOCTOR - QUEUE
+// DOCTOR / STAFF - QUEUE BY DOCTOR ID
+// GET /api/queue/doctor/:doctorId
 // ============================================================
 
 router.get(
@@ -60,53 +87,40 @@ router.get(
   getDoctorQueue
 );
 
-
 // ============================================================
 // DOCTOR - CALL NEXT PATIENT
+// PATCH /api/queue/doctor/:doctorId/next
 // ============================================================
 
 router.patch(
   "/doctor/:doctorId/next",
   authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "DOCTOR",
-    "NURSE"
-  ),
+  authorizeRoles("ADMIN", "DOCTOR", "NURSE"),
   callNextPatient
 );
 
-
 // ============================================================
 // START CONSULTATION
+// PATCH /api/queue/:id/start
 // ============================================================
 
 router.patch(
   "/:id/start",
   authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "DOCTOR",
-    "NURSE"
-  ),
+  authorizeRoles("ADMIN", "DOCTOR", "NURSE"),
   startConsultation
 );
 
-
 // ============================================================
-// COMPLETE QUEUE
+// COMPLETE QUEUE ENTRY
+// PATCH /api/queue/:id/complete
 // ============================================================
 
 router.patch(
   "/:id/complete",
   authenticate,
-  authorizeRoles(
-    "ADMIN",
-    "DOCTOR",
-    "NURSE"
-  ),
+  authorizeRoles("ADMIN", "DOCTOR", "NURSE"),
   completeQueue
 );
-
 
 module.exports = router;

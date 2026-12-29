@@ -1,18 +1,29 @@
+
 const express = require("express");
 
 const {
   createPrescription,
   getMyPrescriptions,
+  getDoctorPrescriptions,
   getPrescriptionById,
   cancelPrescription,
 } = require("../controllers/prescription.controller");
 
-const { authenticate } = require("../middleware/auth.middleware");
-const { authorizeRoles } = require("../middleware/role.middleware");
+const {
+  authenticate,
+} = require("../middleware/auth.middleware");
+
+const {
+  authorizeRoles,
+} = require("../middleware/role.middleware");
 
 const router = express.Router();
 
-// Doctor creates prescription
+// ============================================================
+// DOCTOR - CREATE PRESCRIPTION
+// POST /api/prescriptions
+// ============================================================
+
 router.post(
   "/",
   authenticate,
@@ -20,7 +31,11 @@ router.post(
   createPrescription
 );
 
-// Patient views own prescriptions
+// ============================================================
+// PATIENT - VIEW OWN PRESCRIPTIONS
+// GET /api/prescriptions/my
+// ============================================================
+
 router.get(
   "/my",
   authenticate,
@@ -28,7 +43,24 @@ router.get(
   getMyPrescriptions
 );
 
-// View individual prescription
+// ============================================================
+// DOCTOR - VIEW OWN PRESCRIPTIONS
+// GET /api/prescriptions/doctor/my
+// Keep this route before "/:id".
+// ============================================================
+
+router.get(
+  "/doctor/my",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  getDoctorPrescriptions
+);
+
+// ============================================================
+// VIEW INDIVIDUAL PRESCRIPTION
+// GET /api/prescriptions/:id
+// ============================================================
+
 router.get(
   "/:id",
   authenticate,
@@ -41,7 +73,11 @@ router.get(
   getPrescriptionById
 );
 
-// Doctor/Admin cancels prescription
+// ============================================================
+// DOCTOR / ADMIN - CANCEL PRESCRIPTION
+// PATCH /api/prescriptions/:id/cancel
+// ============================================================
+
 router.patch(
   "/:id/cancel",
   authenticate,

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getHospitalDateParts } from "../../utils/hospitalDate";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useNotifications } from "../../context/NotificationContext";
@@ -351,21 +352,11 @@ function PatientDashboard() {
                     <div className="appointment-date">
 
                       <strong>
-                        {appointment.appointmentDate
-                          ? new Date(
-                              appointment.appointmentDate
-                            ).getDate()
-                          : "—"}
+                        {getHospitalDateParts(appointment.appointmentDate)?.day || "—"}
                       </strong>
 
                       <span>
-                        {appointment.appointmentDate
-                          ? new Date(
-                              appointment.appointmentDate
-                            ).toLocaleString("en", {
-                              month: "short",
-                            })
-                          : ""}
+                        {getHospitalDateParts(appointment.appointmentDate)?.month || ""}
                       </span>
 
                     </div>

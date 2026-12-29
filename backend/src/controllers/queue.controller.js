@@ -38,8 +38,7 @@ const getNextTokenNumber = async (doctorId, queueDate) => {
     doctorId,
 
     queueDate: {
-      $gte: startOfDay,
-      $lte: endOfDay,
+      $gte: startOfDay,$lte: endOfDay,
     },
   }).sort({
     tokenNumber: -1,
@@ -75,8 +74,7 @@ const emitQueueUpdates = async (req, doctorId, queueDate) => {
       doctorId,
 
       queueDate: {
-        $gte: startOfDay,
-        $lte: endOfDay,
+        $gte: startOfDay,$lte: endOfDay,
       },
 
       status: {
@@ -400,36 +398,35 @@ const createQueue = async (req, res, next) => {
 // GET DOCTOR QUEUE FOR A DATE
 // ============================================================
 
-const getDoctorQueue = async (
-  req,
-  res,
-  next
-) => {
+const getDoctorQueue = async (req, res, next) => {
   try {
     const { doctorId } = req.params;
-
     const { date } = req.query;
 
-    // --------------------------------------------------------
-    // Use requested date or today's date
-    // --------------------------------------------------------
-
-    const queueDate = date
-      ? new Date(date)
-      : new Date();
-
-    // --------------------------------------------------------
-    // Validate date
-    // --------------------------------------------------------
-
-    if (
-      Number.isNaN(
-        queueDate.getTime()
-      )
-    ) {
+    if (!doctorId) {
       return res.status(400).json({
         success: false,
-        message: "Invalid date",
+        message: "Doctor ID is required.",
+      });
+    }
+
+    // A doctor may only access their own queue.
+    if (
+      req.user?.role === "DOCTOR" &&
+      req.user?.doctorId?.toString() !== doctorId.toString()
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You cannot access another doctor's queue.",
+      });
+    }
+
+    const queueDate = date ? new Date(date) : new Date();
+
+    if (Number.isNaN(queueDate.getTime())) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid date.",
       });
     }
 
@@ -437,62 +434,46 @@ const getDoctorQueue = async (
     // Start of day
     // --------------------------------------------------------
 
-    const startOfDay =
-      new Date(queueDate);
-
-    startOfDay.setHours(
-      0,
-      0,
-      0,
-      0
-    );
+    const startOfDay = new Date(queueDate);
+    startOfDay.setHours(0, 0, 0, 0);
 
     // --------------------------------------------------------
     // End of day
     // --------------------------------------------------------
 
-    const endOfDay =
-      new Date(queueDate);
-
-    endOfDay.setHours(
-      23,
-      59,
-      59,
-      999
-    );
+    const endOfDay = new Date(queueDate);
+    endOfDay.setHours(23, 59, 59, 999);
 
     // --------------------------------------------------------
     // Find queue
     // --------------------------------------------------------
 
-    const queue =
-      await Queue.find({
-        doctorId,
+    const queue = await Queue.find({
+      doctorId,
 
-        queueDate: {
-          $gte: startOfDay,
-          $lte: endOfDay,
-        },
-      })
-        .populate(
-          "patientId",
-          "userId patientId dateOfBirth gender bloodGroup phone"
-        )
-        .populate(
-          "doctorId",
-          "userId doctorId specialization qualification"
-        )
-        .populate(
-          "departmentId",
-          "name code"
-        )
-        .populate(
-          "appointmentId",
-          "appointmentId appointmentDate timeSlot reason status"
-        )
-        .sort({
-          tokenNumber: 1,
-        });
+      queueDate: {
+        $gte: startOfDay,$lte: endOfDay,
+      },
+    })
+      .populate(
+        "patientId",
+        "userId patientId dateOfBirth gender bloodGroup phone"
+      )
+      .populate(
+        "doctorId",
+        "userId doctorId specialization qualification"
+      )
+      .populate(
+        "departmentId",
+        "name code"
+      )
+      .populate(
+        "appointmentId",
+        "appointmentId appointmentDate timeSlot reason status"
+      )
+      .sort({
+        tokenNumber: 1,
+      });
 
     // --------------------------------------------------------
     // Response
@@ -625,8 +606,7 @@ const callNextPatient = async (
         doctorId,
 
         queueDate: {
-          $gte: startOfDay,
-          $lte: endOfDay,
+          $gte: startOfDay,$lte: endOfDay,
         },
 
         status: "WAITING",

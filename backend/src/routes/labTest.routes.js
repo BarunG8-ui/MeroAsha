@@ -1,50 +1,55 @@
 const express = require("express");
-
-const {
-  createLabTest,
-  getLabTests,
-  getLabTestById,
-  updateLabTest,
-} = require("../controllers/labTest.controller");
-
-const {
-  authenticate,
-} = require("../middleware/auth.middleware");
-
-const {
-  authorizeRoles,
-} = require("../middleware/role.middleware");
-
 const router = express.Router();
 
-// Get all laboratory tests
+const labTestController = require("../controllers/labTest.controller");
+const { authenticate } = require("../middleware/auth.middleware");
+const { authorizeRoles } = require("../middleware/role.middleware");
+
+// GET: Retrieve all active lab tests
+router.get(
+  "/active",
+  authenticate,
+  labTestController.getActiveLabTests
+);
+
+// GET: Retrieve all lab tests
 router.get(
   "/",
   authenticate,
-  getLabTests
+  authorizeRoles("ADMIN", "LAB_STAFF", "DOCTOR"),
+  labTestController.getAllLabTests
 );
 
-// Get laboratory test by ID
+// GET: Retrieve a lab test by ID
 router.get(
   "/:id",
   authenticate,
-  getLabTestById
+  authorizeRoles("ADMIN", "LAB_STAFF", "DOCTOR"),
+  labTestController.getLabTestById
 );
 
-// Create laboratory test
+// POST: Create a new lab test (Admin only)
 router.post(
   "/",
   authenticate,
   authorizeRoles("ADMIN"),
-  createLabTest
+  labTestController.createLabTest
 );
 
-// Update laboratory test
+// PATCH: Update a lab test (Admin only)
 router.patch(
   "/:id",
   authenticate,
   authorizeRoles("ADMIN"),
-  updateLabTest
+  labTestController.updateLabTest
+);
+
+// PATCH: Deactivate a lab test (Admin only)
+router.patch(
+  "/:id/deactivate",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  labTestController.deactivateLabTest
 );
 
 module.exports = router;

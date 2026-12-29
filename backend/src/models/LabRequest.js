@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const labRequestSchema = new mongoose.Schema(
@@ -20,6 +21,15 @@ const labRequestSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Doctor",
       required: true,
+      index: true,
+    },
+
+    // Department associated with the requesting doctor
+    departmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Department",
+      default: null,
+      index: true,
     },
 
     appointmentId: {

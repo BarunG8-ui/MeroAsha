@@ -1,0 +1,280 @@
+.lab-work-page {
+  width: min(100% - 40px, 1200px);
+  margin: 0 auto;
+  padding: 36px 0 50px;
+  color: #172033;
+}
+
+.lab-work-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 26px;
+}
+
+.lab-work-eyebrow {
+  color: #0f766e;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.lab-work-header h1 {
+  margin: 8px 0;
+  font-size: clamp(26px, 4vw, 34px);
+}
+
+.lab-work-header p:last-child {
+  color: #64748b;
+}
+
+.lab-work-refresh,
+.lab-work-primary {
+  border: 0;
+  border-radius: 9px;
+  padding: 11px 16px;
+  background: #0f766e;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lab-work-refresh:disabled,
+.lab-work-primary:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.lab-work-summary {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.lab-work-summary article {
+  padding: 18px;
+  border: 1px solid #dce5ed;
+  border-radius: 13px;
+  background: white;
+}
+
+.lab-work-summary span,
+.lab-work-label {
+  display: block;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .7px;
+}
+
+.lab-work-summary strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 27px;
+}
+
+.lab-work-success,
+.lab-work-error,
+.lab-work-empty {
+  padding: 18px;
+  margin: 18px 0;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #dce5ed;
+}
+
+.lab-work-success {
+  color: #166534;
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.lab-work-error {
+  color: #991b1b;
+  background: #fff7f7;
+  border-color: #fecaca;
+}
+
+.lab-work-empty {
+  text-align: center;
+  padding: 42px 20px;
+  color: #64748b;
+}
+
+.lab-work-card {
+  margin-bottom: 22px;
+  overflow: hidden;
+  border: 1px solid #dce5ed;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .04);
+}
+
+.lab-work-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.lab-work-card-header h2 {
+  margin: 6px 0 0;
+  font-size: 18px;
+}
+
+.lab-work-status {
+  padding: 7px 11px;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.status-requested { background: #fff7ed; color: #9a3412; }
+.status-sample-collection { background: #eff6ff; color: #1d4ed8; }
+.status-processing { background: #fef9c3; color: #854d0e; }
+.status-completed { background: #dcfce7; color: #166534; }
+.status-cancelled { background: #fee2e2; color: #991b1b; }
+
+.lab-work-patient-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  padding: 20px 24px;
+  background: #f8fafc;
+}
+
+.lab-work-patient-grid strong {
+  display: block;
+  margin-top: 7px;
+  overflow-wrap: anywhere;
+}
+
+.lab-work-notes {
+  padding: 16px 24px;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.lab-work-notes p {
+  margin-bottom: 0;
+  color: #475569;
+}
+
+.lab-work-tests {
+  padding: 20px 24px;
+}
+
+.lab-work-tests h3 {
+  margin: 0 0 15px;
+}
+
+.lab-work-test {
+  padding: 17px;
+  margin-top: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #fcfdff;
+}
+
+.lab-work-test-heading strong {
+  font-size: 15px;
+}
+
+.lab-work-test-heading p {
+  margin: 6px 0 12px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.lab-result-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 14px;
+}
+
+.lab-result-form label {
+  display: grid;
+  gap: 7px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.lab-result-form input,
+.lab-result-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font: inherit;
+  color: #172033;
+  background: white;
+}
+
+.lab-result-form input:focus,
+.lab-result-form textarea:focus {
+  outline: 2px solid #99f6e4;
+  border-color: #0f766e;
+}
+
+.lab-result-wide {
+  grid-column: 1 / -1;
+}
+
+.lab-result-form button {
+  justify-self: start;
+}
+
+.lab-work-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 0 24px 22px;
+}
+
+.lab-work-hint {
+  color: #64748b;
+  font-size: 13px;
+}
+
+@media (max-width: 750px) {
+  .lab-work-page {
+    width: min(100% - 26px, 1200px);
+    padding-top: 24px;
+  }
+
+  .lab-work-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .lab-work-summary {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .lab-work-patient-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .lab-result-form {
+    grid-template-columns: 1fr;
+  }
+
+  .lab-result-wide {
+    grid-column: auto;
+  }
+
+  .lab-work-card-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

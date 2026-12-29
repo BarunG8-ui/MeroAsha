@@ -1,3 +1,4 @@
+
 const express = require("express");
 
 const {
@@ -14,11 +15,6 @@ const { authorizeRoles } = require("../middleware/role.middleware");
 
 const router = express.Router();
 
-
-// ============================================================
-// PATIENT CONSULTATION HISTORY
-// ============================================================
-
 router.get(
   "/my",
   authenticate,
@@ -26,22 +22,11 @@ router.get(
   getPatientConsultations
 );
 
-
-// ============================================================
-// GET CONSULTATION BY APPOINTMENT
-// IMPORTANT: Keep this BEFORE /:id
-// ============================================================
-
 router.get(
   "/by-appointment/:appointmentId",
   authenticate,
   getConsultationByAppointment
 );
-
-
-// ============================================================
-// CREATE / START CONSULTATION
-// ============================================================
 
 router.post(
   "/",
@@ -50,21 +35,11 @@ router.post(
   createConsultation
 );
 
-
-// ============================================================
-// GET CONSULTATION BY ID
-// ============================================================
-
 router.get(
   "/:id",
   authenticate,
   getConsultationById
 );
-
-
-// ============================================================
-// UPDATE CONSULTATION
-// ============================================================
 
 router.patch(
   "/:id",
@@ -73,17 +48,11 @@ router.patch(
   updateConsultation
 );
 
-
-// ============================================================
-// COMPLETE CONSULTATION
-// ============================================================
-
 router.patch(
   "/:id/complete",
   authenticate,
   authorizeRoles("ADMIN", "DOCTOR"),
   completeConsultation
 );
-
 
 module.exports = router;

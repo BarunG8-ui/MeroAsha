@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const labReportSchema = new mongoose.Schema(
@@ -28,6 +29,25 @@ const labReportSchema = new mongoose.Schema(
       ref: "LabTest",
       required: true,
     },
+
+    // Individual measured values captured for multi-parameter tests.
+    parameters: [
+      {
+        key: { type: String, required: true, trim: true },
+        name: { type: String, required: true, trim: true },
+        value: { type: String, default: "", trim: true },
+        unit: { type: String, default: "", trim: true },
+        referenceRange: { type: String, default: "", trim: true },
+        normalMin: { type: Number, default: null },
+        normalMax: { type: Number, default: null },
+        flag: {
+          type: String,
+          enum: ["LOW", "NORMAL", "HIGH", "UNCLASSIFIED"],
+          default: "UNCLASSIFIED",
+        },
+        required: { type: Boolean, default: true },
+      },
+    ],
 
     result: {
       type: String,

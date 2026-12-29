@@ -1,3 +1,4 @@
+
 const mongoose = require("mongoose");
 
 const labTestSchema = new mongoose.Schema(
@@ -60,6 +61,19 @@ const labTestSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
+
+    // Configurable measurements for tests such as CBC, LFT and KFT.
+    parameters: [
+      {
+        key: { type: String, required: true, trim: true },
+        name: { type: String, required: true, trim: true },
+        unit: { type: String, default: "", trim: true },
+        referenceRange: { type: String, default: "", trim: true },
+        normalMin: { type: Number, default: null },
+        normalMax: { type: Number, default: null },
+        required: { type: Boolean, default: true },
+      },
+    ],
 
     active: {
       type: Boolean,

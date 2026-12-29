@@ -1,303 +1,345 @@
+
+const mongoose = require("mongoose");
+
 const LabRequest = require("../models/LabRequest");
 const LabTest = require("../models/LabTest");
-const Patient = require("../models/Patient");
-const Doctor = require("../models/Doctor");
-const Appointment = require("../models/Appointment");
+const emitReportsUpdated = require("../utils/reportEvents");
 
-// ============================================================
-// GENERATE LAB REQUEST ID
-// ============================================================
+const VALID_PRIORITIES = ["NORMAL", "URGENT", "STAT"];
 
-const generateRequestId = () => {
-  return `LAB-${Date.now()
-    .toString()
-    .slice(-8)}${Math.floor(Math.random() * 10)}`;
-};
+const VALID_STATUSES = [
+  "REQUESTED",
+  "SAMPLE_COLLECTION",
+  "PROCESSING",
+  "COMPLETED",
+  "CANCELLED",
+];
 
-// ============================================================
-// CREATE LABORATORY REQUEST
-// Doctor creates a laboratory request
-// ============================================================
+const isValidId = (id) => mongoose.isValidObjectId(id);
 
-const createLabRequest = async (req, res, next) => {
+const getErrorMessage = (error) =>
+  error.name === "ValidationError"
+    ? error.message
+    : "An unexpected error occurred.";
+
+// 1. CREATE A LAB REQUEST
+exports.createLabRequest = async (req, res) => {
   try {
+    const patientId = req.body.patientId;
+    const doctorId = req.user?.doctorId;
+    const departmentId = req.user?.departmentId;
+
     const {
-      patientId,
-      appointmentId,
       tests,
-      clinicalNotes,
-      priority,
+      appointmentId,
+      clinicalNotes = "",
+      priority = "NORMAL",
     } = req.body;
 
-    // --------------------------------------------------------
-    // VALIDATION
-    // --------------------------------------------------------
+    if (!doctorId || !isValidId(doctorId)) {
+      return res.status(403).json({
+        success: false,
+        message: "A valid doctor profile is required.",
+      });
+    }
+
+    if (!departmentId || !isValidId(departmentId)) {
+      return res.status(403).json({
+        success: false,
+        message: "A valid doctor department is required.",
+      });
+    }
+
+    if (!patientId || !isValidId(patientId)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid patient ID is required.",
+      });
+    }
+
+    if (!Array.isArray(tests) || tests.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Select at least one laboratory test.",
+      });
+    }
+
+    if (!VALID_PRIORITIES.includes(priority)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid request priority.",
+      });
+    }
 
     if (
-      !patientId ||
-      !tests ||
-      !Array.isArray(tests) ||
-      tests.length === 0
+      typeof clinicalNotes !== "string" ||
+      clinicalNotes.length > 5000
     ) {
       return res.status(400).json({
         success: false,
-        message:
-          "Patient and at least one laboratory test are required.",
+        message: "Clinical notes must be text of at most 5000 characters.",
       });
     }
 
-    // --------------------------------------------------------
-    // FIND DOCTOR
-    // IMPORTANT: req.user._id
-    // --------------------------------------------------------
-
-    const doctor = await Doctor.findOne({
-      userId: req.user._id,
-      active: true,
-    });
-
-    if (!doctor) {
-      return res.status(404).json({
+    if (appointmentId && !isValidId(appointmentId)) {
+      return res.status(400).json({
         success: false,
-        message: "Doctor profile not found.",
+        message: "Invalid appointment ID.",
       });
     }
 
-    // --------------------------------------------------------
-    // FIND PATIENT
-    // --------------------------------------------------------
+    const normalizedTests = [];
+    const seenTestIds = new Set();
 
-    const patient = await Patient.findById(patientId);
-
-    if (!patient || !patient.active) {
-      return res.status(404).json({
-        success: false,
-        message: "Patient not found.",
-      });
-    }
-
-    // --------------------------------------------------------
-    // VALIDATE APPOINTMENT
-    // --------------------------------------------------------
-
-    if (appointmentId) {
-      const appointment =
-        await Appointment.findById(appointmentId);
-
-      if (!appointment) {
-        return res.status(404).json({
+    for (const item of tests) {
+      if (!item?.testId || !isValidId(item.testId)) {
+        return res.status(400).json({
           success: false,
-          message: "Appointment not found.",
+          message: "Every requested test must have a valid test ID.",
+        });
+      }
+
+      const testId = String(item.testId);
+
+      if (seenTestIds.has(testId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Duplicate tests are not allowed in one request.",
         });
       }
 
       if (
-        appointment.patientId.toString() !==
-          patientId.toString() ||
-        appointment.doctorId.toString() !==
-          doctor._id.toString()
+        item.instructions !== undefined &&
+        typeof item.instructions !== "string"
       ) {
-        return res.status(403).json({
+        return res.status(400).json({
           success: false,
-          message:
-            "Appointment does not belong to this doctor and patient.",
+          message: "Test instructions must be text.",
         });
       }
-    }
 
-    // --------------------------------------------------------
-    // VALIDATE LABORATORY TESTS
-    // --------------------------------------------------------
+      seenTestIds.add(testId);
 
-    const testIds = tests.map((test) => test.testId);
-
-    const labTests = await LabTest.find({
-      _id: { $in: testIds },
-      active: true,
-    });
-
-    if (labTests.length !== testIds.length) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "One or more laboratory tests are invalid or inactive.",
+      normalizedTests.push({
+        testId,
+        instructions: item.instructions || "",
+        status: "REQUESTED",
       });
     }
 
-    // --------------------------------------------------------
-    // PREPARE TEST ENTRIES
-    // --------------------------------------------------------
+    const activeTests = await LabTest.find({
+      _id: {
+        $in: normalizedTests.map((test) => test.testId),
+      },
+      active: true,
+    }).select("_id");
 
-    const formattedTests = tests.map((test) => ({
-      testId: test.testId,
-      instructions: test.instructions || "",
-      status: "REQUESTED",
-    }));
+    if (activeTests.length !== normalizedTests.length) {
+      return res.status(400).json({
+        success: false,
+        message: "One or more tests do not exist or are inactive.",
+      });
+    }
 
-    // --------------------------------------------------------
-    // CREATE LAB REQUEST
-    // --------------------------------------------------------
+    const requestId =
+      "LAB-" +
+      Date.now().toString() +
+      "-" +
+      Math.random().toString(36).slice(2, 7).toUpperCase();
 
     const labRequest = await LabRequest.create({
-      requestId: generateRequestId(),
-
+      requestId,
       patientId,
-
-      doctorId: doctor._id,
-
+      doctorId,
+      departmentId,
       appointmentId: appointmentId || null,
-
-      tests: formattedTests,
-
-      clinicalNotes: clinicalNotes || "",
-
-      priority: priority || "NORMAL",
+      tests: normalizedTests,
+      clinicalNotes: clinicalNotes.trim(),
+      priority,
+      status: "REQUESTED",
+      requestedAt: new Date(),
     });
 
-    // --------------------------------------------------------
-    // POPULATE RESPONSE
-    // --------------------------------------------------------
-
-    const populatedRequest =
-      await LabRequest.findById(labRequest._id)
-        .populate(
-          "patientId",
-          "patientId userId"
-        )
-        .populate(
-          "doctorId",
-          "doctorId specialization"
-        )
-        .populate(
-          "tests.testId",
-          "name code category sampleType price"
-        );
+    emitReportsUpdated(req, "LabRequest", "created");
 
     return res.status(201).json({
       success: true,
-      message:
-        "Laboratory request created successfully.",
-      labRequest: populatedRequest,
+      message: "Laboratory request created successfully.",
+      data: labRequest,
     });
   } catch (error) {
-    next(error);
+    console.error("Create lab request:", error);
+
+    return res.status(
+      error.name === "ValidationError" ? 400 : 500
+    ).json({
+      success: false,
+      message: getErrorMessage(error),
+    });
   }
 };
 
-// ============================================================
-// GET MY LABORATORY REQUESTS
-// Patient views own laboratory requests
-// ============================================================
-
-const getMyLabRequests = async (req, res, next) => {
-  try {
-    const patient = await Patient.findOne({
-      userId: req.user._id,
-      active: true,
-    });
-
-    if (!patient) {
-      return res.status(404).json({
-        success: false,
-        message: "Patient profile not found.",
-      });
-    }
-
-    const labRequests = await LabRequest.find({
-      patientId: patient._id,
-    })
-      .populate(
-        "doctorId",
-        "doctorId specialization"
-      )
-      .populate(
-        "tests.testId",
-        "name code category sampleType price"
-      )
-      .sort({
-        createdAt: -1,
-      });
-
-    return res.json({
-      success: true,
-      count: labRequests.length,
-      labRequests,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// ============================================================
-// GET LABORATORY REQUESTS
-// Laboratory staff / Admin
-// ============================================================
-
-const getLabRequests = async (req, res, next) => {
+// 2. GET LAB REQUESTS
+exports.getLabRequests = async (req, res) => {
   try {
     const {
       status,
       priority,
+      patientId,
+      page = "1",
+      limit = "20",
     } = req.query;
+
+    const pageNumber = Number(page);
+    const pageSize = Number(limit);
+
+    if (
+      !Number.isInteger(pageNumber) ||
+      pageNumber < 1 ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid pagination parameters.",
+      });
+    }
 
     const filter = {};
 
+    // Doctors can only view their own requests.
+    if (req.user?.role === "DOCTOR") {
+      if (!req.user.doctorId || !isValidId(req.user.doctorId)) {
+        return res.status(403).json({
+          success: false,
+          message: "A valid doctor profile is required.",
+        });
+      }
+
+      filter.doctorId = req.user.doctorId;
+    }
+
     if (status) {
-      filter.status = status.toUpperCase();
+      if (!VALID_STATUSES.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid request status.",
+        });
+      }
+
+      filter.status = status;
     }
 
     if (priority) {
-      filter.priority = priority.toUpperCase();
+      if (!VALID_PRIORITIES.includes(priority)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid priority.",
+        });
+      }
+
+      filter.priority = priority;
     }
 
-    const labRequests = await LabRequest.find(filter)
-      .populate(
-        "patientId",
-        "patientId userId bloodGroup"
-      )
-      .populate(
-        "doctorId",
-        "doctorId specialization"
-      )
-      .populate(
-        "tests.testId",
-        "name code category sampleType price"
-      )
-      .sort({
-        priority: -1,
-        requestedAt: 1,
-      });
+    if (patientId) {
+      if (!isValidId(patientId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid patient ID.",
+        });
+      }
 
-    return res.json({
+      filter.patientId = patientId;
+    }
+
+    const [requests, total] = await Promise.all([
+      LabRequest.find(filter)
+        .populate({
+          path: "patientId",
+          populate: {
+            path: "userId",
+            select: "name email phone",
+          },
+        })
+        .populate({
+          path: "doctorId",
+          populate: {
+            path: "userId",
+            select: "name email phone",
+          },
+        })
+        .populate("departmentId")
+        .populate("tests.testId")
+        .sort({ requestedAt: -1 })
+        .skip((pageNumber - 1) * pageSize)
+        .limit(pageSize)
+        .lean(),
+
+      LabRequest.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
       success: true,
-      count: labRequests.length,
-      labRequests,
+      count: requests.length,
+      total,
+      page: pageNumber,
+      pages: Math.ceil(total / pageSize),
+      data: requests,
     });
   } catch (error) {
-    next(error);
+    console.error("Get lab requests:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve laboratory requests.",
+    });
   }
 };
 
-// ============================================================
-// GET ONE LABORATORY REQUEST
-// ============================================================
-
-const getLabRequestById = async (req, res, next) => {
+// 3. GET A SINGLE LAB REQUEST
+exports.getLabRequestById = async (req, res) => {
   try {
-    const labRequest =
-      await LabRequest.findById(req.params.id)
-        .populate(
-          "patientId",
-          "patientId userId bloodGroup"
-        )
-        .populate(
-          "doctorId",
-          "doctorId specialization"
-        )
-        .populate(
-          "tests.testId",
-          "name code category sampleType price"
-        );
+    const { id } = req.params;
+
+    if (!isValidId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid laboratory request ID.",
+      });
+    }
+
+    const filter = { _id: id };
+
+    // Doctors can only view their own requests.
+    if (req.user?.role === "DOCTOR") {
+      if (!req.user.doctorId || !isValidId(req.user.doctorId)) {
+        return res.status(403).json({
+          success: false,
+          message: "A valid doctor profile is required.",
+        });
+      }
+
+      filter.doctorId = req.user.doctorId;
+    }
+
+    const labRequest = await LabRequest.findOne(filter)
+      .populate({
+          path: "patientId",
+          populate: {
+            path: "userId",
+            select: "name email phone",
+          },
+        })
+      .populate({
+          path: "doctorId",
+          populate: {
+            path: "userId",
+            select: "name email phone",
+          },
+        })
+      .populate("departmentId")
+      .populate("tests.testId");
 
     if (!labRequest) {
       return res.status(404).json({
@@ -306,171 +348,144 @@ const getLabRequestById = async (req, res, next) => {
       });
     }
 
-    // --------------------------------------------------------
-    // PATIENT OWNERSHIP CHECK
-    // --------------------------------------------------------
-
-    if (req.user.role === "PATIENT") {
-      const patient = await Patient.findOne({
-        userId: req.user._id,
-        active: true,
-      });
-
-      if (
-        !patient ||
-        labRequest.patientId._id.toString() !==
-          patient._id.toString()
-      ) {
-        return res.status(403).json({
-          success: false,
-          message:
-            "You are not allowed to view this request.",
-        });
-      }
-    }
-
-    return res.json({
+    return res.status(200).json({
       success: true,
-      labRequest,
+      data: labRequest,
     });
   } catch (error) {
-    next(error);
+    console.error("Get lab request:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve laboratory request.",
+    });
   }
 };
 
-// ============================================================
-// UPDATE LABORATORY REQUEST STATUS
-// ============================================================
-
-const updateLabRequestStatus = async (
-  req,
-  res,
-  next
-) => {
+// 4. GET THE LOGGED-IN PATIENT'S REQUESTS
+exports.getMyLabRequests = async (req, res) => {
   try {
-    const {
-      status,
-    } = req.body;
+    const patientId = req.user?.patientId;
 
-    // --------------------------------------------------------
-    // ALLOWED STATUSES
-    // --------------------------------------------------------
-
-    const allowedStatuses = [
-      "REQUESTED",
-      "SAMPLE_COLLECTION",
-      "PROCESSING",
-      "COMPLETED",
-      "CANCELLED",
-    ];
-
-    if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({
+    if (!patientId || !isValidId(patientId)) {
+      return res.status(403).json({
         success: false,
-        message:
-          "Invalid laboratory request status.",
+        message: "A valid patient profile is required.",
       });
     }
 
-    // --------------------------------------------------------
-    // FIND REQUEST
-    // --------------------------------------------------------
+    const requests = await LabRequest.find({ patientId })
+      .populate({
+          path: "doctorId",
+          populate: {
+            path: "userId",
+            select: "name email phone",
+          },
+        })
+      .populate("departmentId")
+      .populate("tests.testId")
+      .sort({ requestedAt: -1 })
+      .lean();
 
-    const labRequest =
-      await LabRequest.findById(req.params.id);
+    return res.status(200).json({
+      success: true,
+      count: requests.length,
+      data: requests,
+    });
+  } catch (error) {
+    console.error("Get my lab requests:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to retrieve your laboratory requests.",
+    });
+  }
+};
+
+// 5. UPDATE THE REQUEST STATUS
+exports.updateLabRequestStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    const role = req.user?.role;
+
+    if (!isValidId(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid laboratory request ID.",
+      });
+    }
+
+    const labRequest = await LabRequest.findById(id);
 
     if (!labRequest) {
       return res.status(404).json({
         success: false,
-        message:
-          "Laboratory request not found.",
+        message: "Laboratory request not found.",
       });
     }
 
-    // --------------------------------------------------------
-    // UPDATE MAIN REQUEST STATUS
-    // --------------------------------------------------------
+    const allowedTransitions = {
+      LAB_ASSISTANT: {
+        REQUESTED: ["SAMPLE_COLLECTION"],
+      },
+      LAB_TECHNICIAN: {
+        SAMPLE_COLLECTION: ["PROCESSING"],
+      },
+      LAB_STAFF: {
+        REQUESTED: ["SAMPLE_COLLECTION", "CANCELLED"],
+        SAMPLE_COLLECTION: ["PROCESSING", "CANCELLED"],
+        PROCESSING: ["CANCELLED"],
+      },
+      ADMIN: {
+        REQUESTED: ["CANCELLED"],
+        SAMPLE_COLLECTION: ["CANCELLED"],
+        PROCESSING: ["CANCELLED"],
+      },
+    };
+
+    if (!VALID_STATUSES.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid laboratory request status.",
+      });
+    }
+
+    const roleTransitions = allowedTransitions[role] || {};
+    const allowedStatuses = roleTransitions[labRequest.status] || [];
+
+    if (!allowedStatuses.includes(status)) {
+      return res.status(403).json({
+        success: false,
+        message: `Role ${role} cannot change status from ${labRequest.status} to ${status}.`,
+      });
+    }
 
     labRequest.status = status;
 
-    // --------------------------------------------------------
-    // SYNCHRONIZE INDIVIDUAL TEST STATUS
-    // --------------------------------------------------------
-
-    const testStatusMap = {
-      REQUESTED: "REQUESTED",
-      SAMPLE_COLLECTION: "SAMPLE_COLLECTED",
-      PROCESSING: "PROCESSING",
-      COMPLETED: "COMPLETED",
-      CANCELLED: "CANCELLED",
-    };
-
-    const testStatus =
-      testStatusMap[status];
-
-    if (Array.isArray(labRequest.tests)) {
+    if (status === "CANCELLED") {
       labRequest.tests.forEach((test) => {
-        test.status = testStatus;
+        if (!["COMPLETED", "CANCELLED"].includes(test.status)) {
+          test.status = "CANCELLED";
+        }
       });
     }
 
-    // --------------------------------------------------------
-    // COMPLETION TIME
-    // --------------------------------------------------------
-
-    if (status === "COMPLETED") {
-      labRequest.completedAt =
-        new Date();
-    } else {
-      labRequest.completedAt = null;
-    }
-
-    // --------------------------------------------------------
-    // SAVE
-    // --------------------------------------------------------
-
     await labRequest.save();
 
-    // --------------------------------------------------------
-    // RETURN UPDATED REQUEST
-    // --------------------------------------------------------
+    emitReportsUpdated(req, "LabRequest", "status_updated");
 
-    const updatedLabRequest =
-      await LabRequest.findById(
-        labRequest._id
-      )
-        .populate(
-          "patientId",
-          "patientId userId bloodGroup"
-        )
-        .populate(
-          "doctorId",
-          "doctorId specialization"
-        )
-        .populate(
-          "tests.testId",
-          "name code category sampleType price"
-        );
-
-    return res.json({
+    return res.status(200).json({
       success: true,
-      message:
-        "Laboratory request status updated successfully.",
-      labRequest: updatedLabRequest,
+      message: "Laboratory request status updated successfully.",
+      data: labRequest,
     });
   } catch (error) {
-    next(error);
+    console.error("Update lab request status:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update laboratory request status.",
+    });
   }
-};
-
-// ============================================================
-// EXPORTS
-// ============================================================
-
-module.exports = {
-  createLabRequest,
-  getMyLabRequests,
-  getLabRequests,
-  getLabRequestById,
-  updateLabRequestStatus,
 };

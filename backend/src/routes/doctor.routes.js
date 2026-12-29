@@ -1,6 +1,9 @@
+
 const express = require("express");
 
 const {
+  createDoctor,
+  updateDoctor,
   getDoctors,
   getDoctorById,
   getDoctorsByDepartment,
@@ -16,6 +19,17 @@ const {
 } = require("../middleware/role.middleware");
 
 const router = express.Router();
+
+// ============================================================
+// ADMIN → CREATE DOCTOR
+// ============================================================
+
+router.post(
+  "/",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  createDoctor
+);
 
 // ============================================================
 // GET ALL DOCTORS
@@ -39,13 +53,14 @@ router.get(
 );
 
 // ============================================================
-// GET SINGLE DOCTOR
+// ADMIN → UPDATE DOCTOR PROFILE
 // ============================================================
 
-router.get(
+router.put(
   "/:id",
   authenticate,
-  getDoctorById
+  authorizeRoles("ADMIN"),
+  updateDoctor
 );
 
 // ============================================================
@@ -57,6 +72,16 @@ router.patch(
   authenticate,
   authorizeRoles("ADMIN"),
   updateDoctorStatus
+);
+
+// ============================================================
+// GET SINGLE DOCTOR
+// ============================================================
+
+router.get(
+  "/:id",
+  authenticate,
+  getDoctorById
 );
 
 module.exports = router;

@@ -1,3 +1,4 @@
+
 import { Outlet, NavLink } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
@@ -6,93 +7,95 @@ function ProtectedLayout() {
   const { user, logout } = useAuth();
   const { unreadCount } = useNotifications();
 
-  const role = user?.role;
+  // Normalize role to avoid lowercase/uppercase mismatches.
+  const role = String(user?.role || "").toUpperCase();
+
+  // ============================================================
+  // PATIENT NAVIGATION
+  // ============================================================
 
   const patientLinks = [
+    { label: "Dashboard", path: "/patient/dashboard", icon: "▦" },
+    { label: "Appointments", path: "/patient/appointments", icon: "▣" },
+    { label: "Queue", path: "/patient/queue", icon: "≡" },
+    { label: "Medical Records", path: "/patient/medical-record", icon: "▤" },
+    { label: "Laboratory", path: "/patient/lab-portal", icon: "⌁" },
+    { label: "Prescriptions", path: "/patient/prescriptions", icon: "□" },
+    { label: "Blood Bank", path: "/patient/blood", icon: "◇" },
+    { label: "Emergency", path: "/patient/emergency", icon: "!" },
+    { label: "Pregnancy Care", path: "/patient/pregnancy", icon: "♡" },
+  ];
+
+  // ============================================================
+  // DOCTOR NAVIGATION
+  // ============================================================
+
+  const doctorLinks = [
+    { label: "Dashboard", path: "/doctor/dashboard", icon: "▦" },
+    { label: "Doctor Credentials", path: "/doctor/credentials", icon: "♙" },
+    { label: "Appointments", path: "/doctor/appointments", icon: "▣" },
+    { label: "Patient Queue", path: "/doctor/queue", icon: "≡" },
+    { label: "Consultations", path: "/doctor/consultations", icon: "▤" },
+    { label: "Patient Records", path: "/doctor/patients", icon: "♙" },
+    { label: "Prescriptions", path: "/doctor/prescriptions", icon: "□" },
+    { label: "Laboratory Requests", path: "/doctor/lab-requests", icon: "⌁" },
+    { label: "Laboratory Reports", path: "/doctor/lab-reports", icon: "▤" },
+  ];
+
+  // ============================================================
+  // LABORATORY STAFF NAVIGATION
+  // ============================================================
+
+  const labStaffLinks = [
     {
-      label: "Dashboard",
-      path: "/patient/dashboard",
+      label: "Laboratory Dashboard",
+      path: "/lab/dashboard",
       icon: "▦",
-    },
-    {
-      label: "Appointments",
-      path: "/patient/appointments",
-      icon: "▣",
-    },
-    {
-      label: "Queue",
-      path: "/patient/queue",
-      icon: "≡",
-    },
-    {
-      label: "Medical Records",
-      path: "/patient/medical-record",
-      icon: "▤",
-    },
-    {
-      label: "Laboratory",
-      path: "/patient/lab-reports",
-      icon: "⌁",
-    },
-    {
-      label: "Prescriptions",
-      path: "/patient/prescriptions",
-      icon: "□",
-    },
-    {
-      label: "Blood Bank",
-      path: "/patient/blood",
-      icon: "◇",
-    },
-    {
-      label: "Emergency",
-      path: "/patient/emergency",
-      icon: "!",
-    },
-    {
-      label: "Pregnancy Care",
-      path: "/patient/pregnancy",
-      icon: "♡",
     },
   ];
 
-  const doctorLinks = [
+  // ============================================================
+  // BLOOD BANK STAFF NAVIGATION
+  // ============================================================
+
+  const bloodBankStaffLinks = [
     {
-      label: "Dashboard",
-      path: "/doctor/dashboard",
-      icon: "▦",
-    },
-    {
-      label: "Appointments",
-      path: "/doctor/appointments",
-      icon: "▣",
-    },
-    {
-      label: "Patient Queue",
-      path: "/doctor/queue",
-      icon: "≡",
-    },
-    {
-      label: "Consultations",
-      path: "/doctor/consultations",
-      icon: "▤",
-    },
-    {
-      label: "Patient Records",
-      path: "/doctor/patients",
-      icon: "♙",
-    },
-    {
-      label: "Prescriptions",
-      path: "/doctor/prescriptions",
-      icon: "□",
+      label: "Blood Bank Dashboard",
+      path: "/blood/dashboard",
+      icon: "🩸",
     },
   ];
+
+  // ============================================================
+  // NURSE NAVIGATION
+  // ============================================================
+
+  const nurseLinks = [
+    { label: "Dashboard", path: "/nurse/dashboard", icon: "▦" },
+    {
+      label: "Patient Medical Records",
+      path: "/nurse/patients",
+      icon: "▤",
+    },
+  ];
+
+  // ============================================================
+  // PHARMACIST NAVIGATION
+  // ============================================================
+
+  const pharmacistLinks = [
+    { label: "Pharmacy POS", path: "/pharmacy/pos", icon: "▣" },
+    { label: "Pharmacy Inventory", path: "/pharmacy/inventory", icon: "▤" },
+  ];
+
+  // ============================================================
+  // ADMIN NAVIGATION
+  // ============================================================
 
   const adminLinks = [
     {
       label: "Dashboard",
-      path: "/dashboard",
+      path: "/admin/dashboard",
       icon: "▦",
     },
     {
@@ -106,8 +109,43 @@ function ProtectedLayout() {
       icon: "♙",
     },
     {
+      label: "Credential Verification",
+      path: "/admin/doctor-credentials",
+      icon: "✓",
+    },
+    {
+      label: "Nurses",
+      path: "/admin/nurses",
+      icon: "♧",
+    },
+    {
+      label: "Patients",
+      path: "/admin/patients",
+      icon: "♙",
+    },
+    {
+      label: "Appointments",
+      path: "/admin/appointments",
+      icon: "▣",
+    },
+    {
       label: "Departments",
       path: "/admin/departments",
+      icon: "▤",
+    },
+    {
+      label: "Laboratory Tests",
+      path: "/admin/lab-tests",
+      icon: "♢",
+    },
+    {
+      label: "Blood Bank Dashboard",
+      path: "/blood/dashboard",
+      icon: "🩸",
+    },
+    {
+      label: "Pharmacy Inventory",
+      path: "/admin/pharmacy-inventory",
       icon: "▤",
     },
     {
@@ -122,38 +160,77 @@ function ProtectedLayout() {
     },
   ];
 
+  // ============================================================
+  // ROLE-BASED NAVIGATION
+  // ============================================================
+
   let navigation = [];
 
   if (role === "PATIENT") {
     navigation = patientLinks;
   } else if (role === "DOCTOR") {
     navigation = doctorLinks;
+  } else if (
+    [
+      "LAB_STAFF",
+      "LAB_ASSISTANT",
+      "LAB_TECHNICIAN",
+      "PATHOLOGIST",
+    ].includes(role)
+  ) {
+    navigation = labStaffLinks;
+  } else if (role === "BLOOD_BANK_STAFF") {
+    navigation = bloodBankStaffLinks;
+  } else if (role === "NURSE") {
+    navigation = nurseLinks;
+  } else if (role === "PHARMACIST") {
+    navigation = pharmacistLinks;
   } else if (role === "ADMIN") {
     navigation = adminLinks;
   }
 
+  // ============================================================
+  // PORTAL TITLE
+  // ============================================================
+
+  const portalTitle = {
+    PATIENT: "Patient Portal",
+    DOCTOR: "Doctor Portal",
+    NURSE: "Nurse Portal",
+    PHARMACIST: "Pharmacy Portal",
+    ADMIN: "Administration",
+    BLOOD_BANK_STAFF: "Blood Bank Portal",
+    LAB_STAFF: "Laboratory Portal",
+    LAB_ASSISTANT: "Laboratory Portal",
+    LAB_TECHNICIAN: "Laboratory Portal",
+    PATHOLOGIST: "Laboratory Portal",
+  };
+
+  // ============================================================
+  // MAIN LAYOUT
+  // ============================================================
+
   return (
     <div className="app-shell">
 
-      {/* Sidebar */}
+      {/* SIDEBAR */}
+
       <aside className="app-sidebar">
 
+        {/* BRAND */}
+
         <div className="sidebar-brand">
-          <div className="brand-mark">
-            M
-          </div>
+          <div className="brand-mark">M</div>
 
           <div>
-            <div className="brand-name">
-              MeroAsha
-            </div>
-
+            <div className="brand-name">MeroAsha</div>
             <div className="brand-subtitle">
               Healthcare System
             </div>
           </div>
         </div>
 
+        {/* NAVIGATION */}
 
         <div className="sidebar-section-title">
           MAIN MENU
@@ -164,6 +241,7 @@ function ProtectedLayout() {
             <NavLink
               key={item.path}
               to={item.path}
+              end={item.path.endsWith("/dashboard")}
               className={({ isActive }) =>
                 `sidebar-link ${isActive ? "active" : ""}`
               }
@@ -172,27 +250,24 @@ function ProtectedLayout() {
                 {item.icon}
               </span>
 
-              <span>
-                {item.label}
-              </span>
+              <span>{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
+        {/* SIDEBAR BOTTOM */}
 
         <div className="sidebar-bottom">
 
           <NavLink
             to="/notifications"
-            className="sidebar-link"
+            className={({ isActive }) =>
+              `sidebar-link ${isActive ? "active" : ""}`
+            }
           >
-            <span className="sidebar-icon">
-              ♢
-            </span>
+            <span className="sidebar-icon">♢</span>
 
-            <span>
-              Notifications
-            </span>
+            <span>Notifications</span>
 
             {unreadCount > 0 && (
               <span className="notification-count">
@@ -202,25 +277,23 @@ function ProtectedLayout() {
           </NavLink>
 
           <button
+            type="button"
             className="sidebar-logout"
             onClick={logout}
           >
-            <span className="sidebar-icon">
-              ↪
-            </span>
-
+            <span className="sidebar-icon">↪</span>
             Logout
           </button>
 
         </div>
-
       </aside>
 
+      {/* MAIN APPLICATION */}
 
-      {/* Main Application */}
       <div className="app-main">
 
-        {/* Header */}
+        {/* HEADER */}
+
         <header className="app-header">
 
           <div className="header-left">
@@ -228,21 +301,14 @@ function ProtectedLayout() {
               MeroAsha
             </div>
 
-            <div className="header-divider">
-              /
-            </div>
+            <div className="header-divider">/</div>
 
             <div className="header-section">
-              {role === "PATIENT"
-                ? "Patient Portal"
-                : role === "DOCTOR"
-                ? "Doctor Portal"
-                : role === "ADMIN"
-                ? "Administration"
-                : "Hospital Portal"}
+              {portalTitle[role] || "Hospital Portal"}
             </div>
           </div>
 
+          {/* USER DETAILS */}
 
           <div className="header-right">
 
@@ -259,7 +325,6 @@ function ProtectedLayout() {
                 </span>
               )}
             </NavLink>
-
 
             <div className="header-user">
 
@@ -278,21 +343,17 @@ function ProtectedLayout() {
                 </div>
 
               </div>
-
             </div>
-
           </div>
-
         </header>
 
+        {/* PAGE CONTENT */}
 
-        {/* Page Content */}
         <main className="app-content">
           <Outlet />
         </main>
 
       </div>
-
     </div>
   );
 }

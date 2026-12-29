@@ -58,16 +58,26 @@ const pharmacyTransactionSchema = new mongoose.Schema(
       trim: true,
     },
 
+    saleType: {
+      type: String,
+      enum: ["PRESCRIPTION", "OTC"],
+      default: "PRESCRIPTION",
+      required: true,
+    },
+
     prescriptionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Prescription",
-      required: true,
+      required: function () {
+        return this.saleType === "PRESCRIPTION";
+      },
     },
 
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Patient",
-      required: true,
+      required: false,
+      default: null,
     },
 
     dispensedBy: {
@@ -85,10 +95,47 @@ const pharmacyTransactionSchema = new mongoose.Schema(
       },
     },
 
+    subtotal: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    discountPercentage: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+
+    discountAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
     totalAmount: {
       type: Number,
       required: true,
       min: 0,
+    },
+
+    paymentMethod: {
+      type: String,
+      enum: ["CASH", "UPI", "CARD"],
+      default: "CASH",
+    },
+
+    amountPaid: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    changeDue: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
 
     paymentStatus: {

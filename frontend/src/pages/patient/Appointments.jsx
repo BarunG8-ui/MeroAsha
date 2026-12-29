@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getHospitalTodayKey, formatHospitalDate } from "../../utils/hospitalDate";
 import { useAuth } from "../../context/AuthContext";
 import "./Appointments.css";
 
@@ -442,9 +443,7 @@ function Appointments() {
   // DATE MINIMUM
   // ==========================================================
 
-  const today = new Date()
-    .toISOString()
-    .split("T")[0];
+  const today = getHospitalTodayKey();
 
   // ==========================================================
   // FORMAT DATE
@@ -453,14 +452,7 @@ function Appointments() {
   const formatDate = (date) => {
     if (!date) return "N/A";
 
-    return new Date(date).toLocaleDateString(
-      "en-IN",
-      {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }
-    );
+    return formatHospitalDate(date);
   };
 
   // ==========================================================
