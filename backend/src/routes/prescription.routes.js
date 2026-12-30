@@ -68,6 +68,7 @@ router.get(
     "PATIENT",
     "DOCTOR",
     "PHARMACIST",
+    "PHARMACY_RECEPTIONIST",
     "ADMIN"
   ),
   getPrescriptionById

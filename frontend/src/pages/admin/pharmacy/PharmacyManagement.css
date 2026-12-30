@@ -1,0 +1,260 @@
+.pharmacy-management {
+  padding: 24px;
+  color: #1e293b;
+}
+
+.pharmacy-management-header,
+.pharmacy-list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pharmacy-management-header h1 {
+  margin: 0 0 6px;
+}
+
+.pharmacy-management-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.pharmacy-panel {
+  margin-top: 24px;
+  padding: 22px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.pharmacy-panel h2 {
+  margin: 0 0 20px;
+  font-size: 19px;
+}
+
+.pharmacy-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.pharmacy-stat-card {
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+}
+
+.pharmacy-stat-card span {
+  display: block;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.pharmacy-stat-card strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 27px;
+}
+
+.pharmacy-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.pharmacy-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pharmacy-form-grid input,
+.pharmacy-form-grid select,
+.pharmacy-filters input,
+.pharmacy-filters select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #1e293b;
+  font: inherit;
+}
+
+.pharmacy-primary-btn,
+.pharmacy-refresh-btn,
+.pharmacy-activate-btn,
+.pharmacy-deactivate-btn {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pharmacy-primary-btn {
+  margin-top: 20px;
+  background: #087f8c;
+  color: #fff;
+}
+
+.pharmacy-primary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pharmacy-refresh-btn {
+  background: #e2e8f0;
+  color: #1e293b;
+}
+
+.pharmacy-alert {
+  margin-top: 18px;
+  padding: 12px 15px;
+  border-radius: 7px;
+}
+
+.pharmacy-alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.pharmacy-alert-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pharmacy-empty {
+  color: #64748b;
+}
+
+.pharmacy-list-header h2 {
+  margin: 0;
+}
+
+.pharmacy-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pharmacy-filters input {
+  min-width: 230px;
+}
+
+.pharmacy-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pharmacy-table {
+  width: 100%;
+  margin-top: 16px;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.pharmacy-table th,
+.pharmacy-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  font-size: 13px;
+}
+
+.pharmacy-table th {
+  background: #f8fafc;
+  color: #475569;
+}
+
+.pharmacy-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pharmacy-status.active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pharmacy-status.inactive {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.pharmacy-activate-btn {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.pharmacy-deactivate-btn {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.pharmacy-edit-panel {
+  border-color: #99d5d9;
+  background: #faffff;
+}
+
+.pharmacy-edit-panel .pharmacy-list-header p {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.pharmacy-action-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pharmacy-edit-btn {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.pharmacy-edit-btn:hover {
+  background: #bfdbfe;
+}
+
+.pharmacy-edit-panel button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .pharmacy-management {
+    padding: 14px;
+  }
+
+  .pharmacy-stat-grid,
+  .pharmacy-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .pharmacy-filters {
+    width: 100%;
+  }
+
+  .pharmacy-filters input,
+  .pharmacy-filters select {
+    min-width: 100%;
+  }
+}

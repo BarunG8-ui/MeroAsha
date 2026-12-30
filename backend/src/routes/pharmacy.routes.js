@@ -1,9 +1,12 @@
+
 const express = require("express");
 
 const {
   getActivePrescriptions,
   dispensePrescription,
+  checkoutOTC,
   getPharmacyTransactionById,
+  getPharmacyInvoices,
   getMyPharmacyHistory,
 } = require("../controllers/pharmacy.controller");
 
@@ -20,7 +23,7 @@ const router = express.Router();
 router.get(
   "/prescriptions",
   authenticate,
-  authorizeRoles("PHARMACIST", "ADMIN"),
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
   getActivePrescriptions
 );
 
@@ -28,19 +31,31 @@ router.get(
 router.post(
   "/dispense",
   authenticate,
-  authorizeRoles("PHARMACIST", "ADMIN"),
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
   dispensePrescription
+);
+
+// Complete an OTC pharmacy POS sale
+router.post(
+  "/checkout",
+  authenticate,
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
+  checkoutOTC
+);
+
+// View and search pharmacy invoices
+router.get(
+  "/invoices",
+  authenticate,
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
+  getPharmacyInvoices
 );
 
 // View a pharmacy transaction
 router.get(
   "/transactions/:id",
   authenticate,
-  authorizeRoles(
-    "PHARMACIST",
-    "ADMIN",
-    "PATIENT"
-  ),
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN", "PATIENT"),
   getPharmacyTransactionById
 );
 

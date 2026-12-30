@@ -43,6 +43,49 @@ const pharmacyItemSchema = new mongoose.Schema(
       required: true,
       min: 0,
     },
+
+    hsnCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    gstRate: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+
+    taxableAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    cgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    sgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    igstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    taxAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
   },
   {
     _id: true,
@@ -60,16 +103,48 @@ const pharmacyTransactionSchema = new mongoose.Schema(
 
     saleType: {
       type: String,
-      enum: ["PRESCRIPTION", "OTC"],
+      enum: [
+        "PRESCRIPTION",
+        "OTC",
+        "HOSPITAL_PRESCRIPTION",
+        "RETAIL_PRESCRIPTION",
+        "RETAIL_OTC",
+      ],
       default: "PRESCRIPTION",
       required: true,
+    },
+
+    channel: {
+      type: String,
+      enum: ["HOSPITAL", "RETAIL"],
+      default: function () {
+        return ["OTC", "RETAIL_OTC", "RETAIL_PRESCRIPTION"].includes(this.saleType)
+          ? "RETAIL"
+          : "HOSPITAL";
+      },
+      index: true,
+    },
+
+    invoiceNumber: {
+      type: String,
+      trim: true,
+      default: undefined,
+    },
+
+    invoiceIssuedAt: {
+      type: Date,
+      default: null,
     },
 
     prescriptionId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Prescription",
       required: function () {
-        return this.saleType === "PRESCRIPTION";
+        return [
+          "PRESCRIPTION",
+          "HOSPITAL_PRESCRIPTION",
+          "RETAIL_PRESCRIPTION",
+        ].includes(this.saleType);
       },
     },
 
@@ -78,6 +153,14 @@ const pharmacyTransactionSchema = new mongoose.Schema(
       ref: "Patient",
       required: false,
       default: null,
+    },
+
+    customer: {
+      name: { type: String, trim: true, default: "" },
+      phone: { type: String, trim: true, default: "" },
+      email: { type: String, trim: true, default: "" },
+      address: { type: String, trim: true, default: "" },
+      gstin: { type: String, trim: true, default: "" },
     },
 
     dispensedBy: {
@@ -112,6 +195,48 @@ const pharmacyTransactionSchema = new mongoose.Schema(
       type: Number,
       min: 0,
       default: 0,
+    },
+
+    taxableAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    cgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    sgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    igstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    taxAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    refundAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    returnStatus: {
+      type: String,
+      enum: ["NONE", "PARTIALLY_RETURNED", "FULLY_RETURNED"],
+      default: "NONE",
     },
 
     totalAmount: {
@@ -186,6 +311,8 @@ pharmacyTransactionSchema.index({
 pharmacyTransactionSchema.index({
   dispensedAt: -1,
 });
+
+pharmacyTransactionSchema.index({ invoiceNumber: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model(
   "PharmacyTransaction",

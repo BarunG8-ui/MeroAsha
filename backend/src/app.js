@@ -19,6 +19,9 @@ const departmentRoutes = require("./routes/department.routes");
 const doctorRoutes = require("./routes/doctor.routes");
 const doctorCredentialRoutes = require("./routes/doctorCredential.routes");
 const nurseRoutes = require("./routes/nurse.routes");
+const pharmacyStaffRoutes = require("./routes/pharmacyStaff.routes");
+const supplierRoutes = require("./routes/supplier.routes");
+const purchaseOrderRoutes = require("./routes/purchaseOrder.routes");
 
 const appointmentRoutes = require("./routes/appointment.routes");
 const queueRoutes = require("./routes/queue.routes");
@@ -271,6 +274,9 @@ app.use("/api/medicines", medicineRoutes);
 app.use("/api/medicine-stock", medicineStockRoutes);
 app.use("/api/prescriptions", prescriptionRoutes);
 app.use("/api/pharmacy", pharmacyRoutes);
+app.use("/api/pharmacy-staff", pharmacyStaffRoutes);
+app.use("/api/suppliers", supplierRoutes);
+app.use("/api/purchase-orders", purchaseOrderRoutes);
 
 // ============================================================
 // PHASE 11 - BLOOD BANK

@@ -36,7 +36,7 @@ router.post(
 router.get(
   "/",
   authenticate,
-  authorizeRoles("ADMIN", "PHARMACIST", "DOCTOR"),
+  authorizeRoles("ADMIN", "PHARMACIST", "PHARMACY_RECEPTIONIST", "DOCTOR"),
   getMedicineStock
 );
 
@@ -45,7 +45,7 @@ router.get(
 router.get(
   "/:id",
   authenticate,
-  authorizeRoles("ADMIN", "PHARMACIST", "DOCTOR"),
+  authorizeRoles("ADMIN", "PHARMACIST", "PHARMACY_RECEPTIONIST", "DOCTOR"),
   getMedicineStockById
 );
 

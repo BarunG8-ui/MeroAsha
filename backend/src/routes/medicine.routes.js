@@ -1,6 +1,7 @@
 const express = require("express");
 
 const {
+  searchExternalMedicines,
   createMedicine,
   getMedicines,
   getMedicineById,
@@ -16,6 +17,14 @@ const {
 } = require("../middleware/role.middleware");
 
 const router = express.Router();
+
+/* Search the live external medicine catalogue */
+router.get(
+  "/external-search",
+  authenticate,
+  authorizeRoles("ADMIN", "PHARMACIST"),
+  searchExternalMedicines
+);
 
 /*
  * Medicine Management
@@ -39,7 +48,7 @@ router.post(
 router.get(
   "/",
   authenticate,
-  authorizeRoles("ADMIN", "PHARMACIST", "DOCTOR"),
+  authorizeRoles("ADMIN", "PHARMACIST", "PHARMACY_RECEPTIONIST", "DOCTOR"),
   getMedicines
 );
 
@@ -50,7 +59,7 @@ router.get(
 router.get(
   "/:id",
   authenticate,
-  authorizeRoles("ADMIN", "PHARMACIST", "DOCTOR"),
+  authorizeRoles("ADMIN", "PHARMACIST", "PHARMACY_RECEPTIONIST", "DOCTOR"),
   getMedicineById
 );
 

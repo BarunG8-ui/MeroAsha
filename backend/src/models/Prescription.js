@@ -38,6 +38,18 @@ const prescriptionItemSchema = new mongoose.Schema(
       min: 1,
     },
 
+    dispensedQuantity: {
+      type: Number,
+      min: 0,
+      default: 0,
+      validate: {
+        validator: function (value) {
+          return value <= this.quantity;
+        },
+        message: "Dispensed quantity cannot exceed prescribed quantity",
+      },
+    },
+
     instructions: {
       type: String,
       trim: true,

@@ -1,8 +1,11 @@
-
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
-function ProtectedRoute({ allowedRoles }) {
+function ProtectedRoute({
+  allowedRoles,
+  loginPath = "/login",
+  unauthorizedPath = "/dashboard",
+}) {
   const {
     user,
     isAuthenticated,
@@ -18,7 +21,7 @@ function ProtectedRoute({ allowedRoles }) {
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={loginPath} replace />;
   }
 
   const userRole = String(user?.role || "").toUpperCase();
@@ -31,7 +34,7 @@ function ProtectedRoute({ allowedRoles }) {
     normalizedAllowedRoles &&
     !normalizedAllowedRoles.includes(userRole)
   ) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={unauthorizedPath} replace />;
   }
 
   return <Outlet />;

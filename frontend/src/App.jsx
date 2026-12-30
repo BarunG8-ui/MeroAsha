@@ -70,6 +70,7 @@ import AdminModulePage from "./pages/admin/AdminModulePage";
 import DoctorManagement from "./pages/admin/doctor/DoctorManagement";
 import DoctorCredentialReview from "./pages/admin/DoctorCredentialReview";
 import NurseManagement from "./pages/admin/nurse/NurseManagement";
+import PharmacyManagement from "./pages/admin/pharmacy/PharmacyManagement";
 import PatientManagement from "./pages/admin/PatientManagement";
 import AppointmentManagement from "./pages/admin/AppointmentManagement";
 import AdminLabTests from "./pages/admin/AdminLabTests";
@@ -85,8 +86,13 @@ import MedicalRecordManagement from "./pages/staff/MedicalRecordManagement";
 // ============================================================
 
 import BloodBankDashboard from "./pages/blood/BloodBankDashboard";
+import PharmacyDashboard from "./pages/pharmacy/PharmacyDashboard";
+import PharmacyLogin from "./pages/pharmacy/PharmacyLogin";
 import PharmacyPOS from "./pages/pharmacy/PharmacyPOS";
 import PharmacyInventory from "./pages/pharmacy/PharmacyInventory";
+import SupplierManagement from "./pages/pharmacy/SupplierManagement";
+import PurchaseManagement from "./pages/pharmacy/PurchaseManagement";
+import PharmacyInvoiceManagement from "./pages/pharmacy/PharmacyInvoiceManagement";
 
 // ============================================================
 // 404 PAGE
@@ -179,6 +185,12 @@ function App() {
           />
 
         </Route>
+
+        {/* Separate pharmacy staff login */}
+        <Route
+          path="/pharmacy/login"
+          element={<PharmacyLogin />}
+        />
 
         {/* ==================================================
             GENERAL PROTECTED ROUTES
@@ -392,12 +404,55 @@ function App() {
         ================================================== */}
 
         <Route
-          element={<ProtectedRoute allowedRoles={["PHARMACIST"]} />}
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                "PHARMACY_RECEPTIONIST",
+                "PHARMACIST",
+                "ADMIN",
+              ]}
+              loginPath="/pharmacy/login"
+              unauthorizedPath="/pharmacy/login"
+            />
+          }
         >
           <Route element={<ProtectedLayout />}>
-            <Route path="/pharmacy" element={<Navigate to="/pharmacy/pos" replace />} />
-            <Route path="/pharmacy/pos" element={<PharmacyPOS />} />
-            <Route path="/pharmacy/inventory" element={<PharmacyInventory />} />
+            <Route
+              path="/pharmacy"
+              element={<Navigate to="/pharmacy/dashboard" replace />}
+            />
+
+            <Route
+              path="/pharmacy/dashboard"
+              element={<PharmacyDashboard />}
+            />
+
+            <Route
+              path="/pharmacy/pos"
+              element={<PharmacyPOS />}
+            />
+
+            <Route
+              path="/pharmacy/inventory"
+              element={<PharmacyInventory />}
+            />
+
+            <Route
+              path="/pharmacy/suppliers"
+              element={<SupplierManagement />}
+            />
+
+            <Route
+              path="/pharmacy/purchases"
+              element={<PurchaseManagement />}
+            />
+
+            <Route
+              path="/pharmacy/invoices"
+              element={<PharmacyInvoiceManagement />}
+            />
+
+
           </Route>
         </Route>
 
@@ -447,6 +502,11 @@ function App() {
             <Route
               path="/admin/nurses"
               element={<NurseManagement />}
+            />
+
+            <Route
+              path="/admin/pharmacy"
+              element={<PharmacyManagement />}
             />
 
             <Route

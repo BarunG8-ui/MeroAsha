@@ -28,7 +28,11 @@ function Home() {
 
         <div className="home-nav-actions">
           <Link to="/login" className="home-login">
-            Login
+            Hospital Login
+          </Link>
+
+          <Link to="/pharmacy/login" className="home-login">
+            Pharmacy Portal
           </Link>
 
           <Link to="/register" className="home-register">

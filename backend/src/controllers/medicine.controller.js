@@ -1,6 +1,65 @@
 const Medicine = require("../models/Medicine");
 
 /*
+ * Search the live external medicine catalogue
+ * ADMIN / PHARMACIST / PHARMACY_RECEPTIONIST / DOCTOR
+ */
+const searchExternalMedicines = async (req, res) => {
+  try {
+    const query = String(req.query.q || "").trim();
+
+    if (query.length < 2) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter at least 2 characters to search.",
+      });
+    }
+
+    if (query.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Search query is too long.",
+      });
+    }
+
+    const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 20);
+    const url = new URL("https://drugdb.in/v1/search");
+    url.searchParams.set("q", query);
+    url.searchParams.set("limit", String(limit));
+
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      return res.status(502).json({
+        success: false,
+        message: "External medicine catalogue is temporarily unavailable.",
+      });
+    }
+
+    const data = await response.json();
+
+    return res.status(200).json({
+      success: true,
+      source: "DrugDB",
+      count: data.results?.length || 0,
+      results: data.results || [],
+    });
+  } catch (error) {
+    console.error("External medicine search error:", error.message);
+
+    return res.status(502).json({
+      success: false,
+      message: "Unable to search the external medicine catalogue.",
+    });
+  }
+};
+
+/*
  * Create Medicine
  * ADMIN / PHARMACIST
  */
@@ -11,9 +70,19 @@ const createMedicine = async (req, res, next) => {
       genericName,
       brandName,
       category,
+      productCategory,
+      subCategory,
       strength,
       dosageForm,
       manufacturer,
+      imageUrl,
+      hsnCode,
+      gstRate,
+      taxableAmount,
+      cgstAmount,
+      sgstAmount,
+      igstAmount,
+      taxAmount,
       description,
       prescriptionRequired,
       unitPrice,
@@ -51,9 +120,19 @@ const createMedicine = async (req, res, next) => {
       genericName,
       brandName,
       category,
+      productCategory,
+      subCategory,
       strength,
       dosageForm,
       manufacturer,
+      imageUrl,
+      hsnCode,
+      gstRate,
+      taxableAmount,
+      cgstAmount,
+      sgstAmount,
+      igstAmount,
+      taxAmount,
       description,
       prescriptionRequired,
       unitPrice,
@@ -131,9 +210,19 @@ const updateMedicine = async (req, res, next) => {
       "genericName",
       "brandName",
       "category",
+      "productCategory",
+      "subCategory",
       "strength",
       "dosageForm",
       "manufacturer",
+      "imageUrl",
+      "hsnCode",
+      "gstRate",
+      "taxableAmount",
+      "cgstAmount",
+      "sgstAmount",
+      "igstAmount",
+      "taxAmount",
       "description",
       "prescriptionRequired",
       "unitPrice",
@@ -182,6 +271,7 @@ const updateMedicine = async (req, res, next) => {
 };
 
 module.exports = {
+  searchExternalMedicines,
   createMedicine,
   getMedicines,
   getMedicineById,

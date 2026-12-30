@@ -97,7 +97,7 @@ const addMedicineStock = async (req, res, next) => {
     const populatedStock = await MedicineStock.findById(stock._id)
       .populate(
         "medicineId",
-        "name genericName brandName strength dosageForm"
+        "name genericName brandName strength dosageForm prescriptionRequired active"
       );
 
     res.status(201).json({
@@ -146,7 +146,7 @@ const getMedicineStock = async (req, res, next) => {
     const stocks = await MedicineStock.find(filter)
       .populate(
         "medicineId",
-        "name genericName brandName strength dosageForm"
+        "name genericName brandName strength dosageForm prescriptionRequired active"
       )
       .sort({
         expiryDate: 1,
@@ -171,7 +171,7 @@ const getMedicineStockById = async (req, res, next) => {
     const stock = await MedicineStock.findById(req.params.id)
       .populate(
         "medicineId",
-        "name genericName brandName strength dosageForm"
+        "name genericName brandName strength dosageForm prescriptionRequired active"
       );
 
     if (!stock) {
@@ -249,7 +249,7 @@ const updateMedicineStock = async (req, res, next) => {
       }
     ).populate(
       "medicineId",
-      "name genericName brandName strength dosageForm"
+      "name genericName brandName strength dosageForm prescriptionRequired active"
     );
 
     if (!stock) {
@@ -299,7 +299,7 @@ const updateStockQuantity = async (req, res, next) => {
       }
     ).populate(
       "medicineId",
-      "name genericName brandName strength dosageForm"
+      "name genericName brandName strength dosageForm prescriptionRequired active"
     );
 
     if (!stock) {

@@ -36,6 +36,26 @@ const medicineSchema = new mongoose.Schema(
       ],
     },
 
+    productCategory: {
+      type: String,
+      enum: [
+        "MEDICINES",
+        "OTC_MEDICINES",
+        "VITAMINS_SUPPLEMENTS",
+        "AYURVEDIC_PRODUCTS",
+        "MEDICAL_DEVICES",
+        "PERSONAL_CARE_HEALTHCARE",
+      ],
+      default: "MEDICINES",
+      index: true,
+    },
+
+    subCategory: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     strength: {
       type: String,
       required: true,
@@ -52,6 +72,55 @@ const medicineSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: "",
+    },
+
+    imageUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    hsnCode: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    gstRate: {
+      type: Number,
+      min: 0,
+      max: 100,
+      default: 0,
+    },
+
+    taxableAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    cgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    sgstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    igstAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
+    },
+
+    taxAmount: {
+      type: Number,
+      min: 0,
+      default: 0,
     },
 
     description: {

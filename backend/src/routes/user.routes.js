@@ -3,6 +3,7 @@ const express = require("express");
 const {
   getUsers,
   getUserById,
+  createPharmacyStaff,
   updateUserStatus,
   updateUserRole
 } = require("../controllers/user.controller");
@@ -26,6 +27,13 @@ router.get(
   authenticate,
   authorizeRoles("ADMIN"),
   getUsers
+);
+
+router.post(
+  "/",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  createPharmacyStaff
 );
 
 router.get(

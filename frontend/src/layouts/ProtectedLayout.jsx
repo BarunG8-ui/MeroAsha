@@ -84,8 +84,12 @@ function ProtectedLayout() {
   // ============================================================
 
   const pharmacistLinks = [
+    { label: "Pharmacy Dashboard", path: "/pharmacy/dashboard", icon: "▦" },
     { label: "Pharmacy POS", path: "/pharmacy/pos", icon: "▣" },
     { label: "Pharmacy Inventory", path: "/pharmacy/inventory", icon: "▤" },
+    { label: "Suppliers", path: "/pharmacy/suppliers", icon: "▣" },
+    { label: "Purchase Management", path: "/pharmacy/purchases", icon: "▤" },
+    { label: "Invoice Management", path: "/pharmacy/invoices", icon: "▧" },
   ];
 
   // ============================================================
@@ -119,6 +123,11 @@ function ProtectedLayout() {
       icon: "♧",
     },
     {
+      label: "Pharmacy Management",
+      path: "/admin/pharmacy",
+      icon: "⚕",
+    },
+    {
       label: "Patients",
       path: "/admin/patients",
       icon: "♙",
@@ -147,6 +156,16 @@ function ProtectedLayout() {
       label: "Pharmacy Inventory",
       path: "/admin/pharmacy-inventory",
       icon: "▤",
+    },
+    {
+      label: "Supplier Management",
+      path: "/pharmacy/suppliers",
+      icon: "▣",
+    },
+    {
+      label: "Invoice Management",
+      path: "/pharmacy/invoices",
+      icon: "▧",
     },
     {
       label: "Reports",
@@ -183,7 +202,7 @@ function ProtectedLayout() {
     navigation = bloodBankStaffLinks;
   } else if (role === "NURSE") {
     navigation = nurseLinks;
-  } else if (role === "PHARMACIST") {
+  } else if (["PHARMACIST", "PHARMACY_RECEPTIONIST"].includes(role)) {
     navigation = pharmacistLinks;
   } else if (role === "ADMIN") {
     navigation = adminLinks;
@@ -198,6 +217,7 @@ function ProtectedLayout() {
     DOCTOR: "Doctor Portal",
     NURSE: "Nurse Portal",
     PHARMACIST: "Pharmacy Portal",
+    PHARMACY_RECEPTIONIST: "Pharmacy Portal",
     ADMIN: "Administration",
     BLOOD_BANK_STAFF: "Blood Bank Portal",
     LAB_STAFF: "Laboratory Portal",
