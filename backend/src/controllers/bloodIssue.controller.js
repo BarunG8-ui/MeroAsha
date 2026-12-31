@@ -22,266 +22,214 @@ const issueBlood = async (req, res, next) => {
     });
   }
 
+  const { bloodRequestId, unitsToIssue, remarks } = req.body;
+
+  if (!bloodRequestId) {
+    return res.status(400).json({
+      success: false,
+      message: "Blood request ID is required",
+    });
+  }
+
   const session = await mongoose.startSession();
+  let issueId = null;
 
   try {
-    const {
-      bloodRequestId,
-      unitsToIssue,
-      remarks,
-    } = req.body;
+    await session.withTransaction(async () => {
+      const bloodRequest = await BloodRequest.findById(
+        bloodRequestId
+      ).session(session);
 
-    if (!bloodRequestId) {
-      return res.status(400).json({
-        success: false,
-        message: "Blood request ID is required",
-      });
-    }
-
-    session.startTransaction();
-
-    const bloodRequest = await BloodRequest.findById(
-      bloodRequestId
-    ).session(session);
-
-    if (!bloodRequest) {
-      await session.abortTransaction();
-
-      return res.status(404).json({
-        success: false,
-        message: "Blood request not found",
-      });
-    }
-
-    if (
-      !["APPROVED", "PARTIALLY_FULFILLED"].includes(
-        bloodRequest.status
-      )
-    ) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message:
-          "Blood request must be approved before blood can be issued",
-      });
-    }
-
-    // ----------------------------------------------------------
-    // Calculate already issued units
-    // ----------------------------------------------------------
-
-    const previousIssues = await BloodIssue.find({
-      bloodRequestId: bloodRequest._id,
-      status: "ISSUED",
-    }).session(session);
-
-    const alreadyIssued = previousIssues.reduce(
-      (total, issue) => total + issue.unitsIssued,
-      0
-    );
-
-    const remainingUnits =
-      bloodRequest.unitsRequired - alreadyIssued;
-
-    if (remainingUnits <= 0) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message: "This blood request has already been fulfilled",
-      });
-    }
-
-    const requestedUnits =
-      unitsToIssue === undefined
-        ? remainingUnits
-        : Number(unitsToIssue);
-
-    if (
-      !Number.isInteger(requestedUnits) ||
-      requestedUnits <= 0
-    ) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message: "Units to issue must be a positive integer",
-      });
-    }
-
-    if (requestedUnits > remainingUnits) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message: `Only ${remainingUnits} unit(s) remain to be fulfilled`,
-      });
-    }
-
-    // ----------------------------------------------------------
-    // Find eligible inventory
-    // FEFO = First Expiry, First Out
-    // ----------------------------------------------------------
-
-    const now = new Date();
-
-    const inventory = await BloodInventory.find({
-      bloodGroup: bloodRequest.bloodGroup,
-      componentType: bloodRequest.componentType,
-      active: true,
-      expiryDate: { $gt: now },
-      unitsAvailable: { $gt: 0 },
-      status: {
-        $in: ["AVAILABLE", "LOW_STOCK"],
-      },
-    })
-      .sort({ expiryDate: 1 })
-      .session(session);
-
-    if (!inventory.length) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message:
-          "No suitable blood inventory is currently available",
-      });
-    }
-
-    // ----------------------------------------------------------
-    // Allocate units across inventory batches
-    // ----------------------------------------------------------
-
-    let remainingToAllocate = requestedUnits;
-
-    const allocations = [];
-
-    for (const stock of inventory) {
-      if (remainingToAllocate <= 0) {
-        break;
+      if (!bloodRequest) {
+        const error = new Error("Blood request not found");
+        error.statusCode = 404;
+        throw error;
       }
 
-      const unitsFromThisStock = Math.min(
-        stock.unitsAvailable,
-        remainingToAllocate
+      if (
+        !["APPROVED", "PARTIALLY_FULFILLED"].includes(
+          bloodRequest.status
+        )
+      ) {
+        const error = new Error(
+          "Blood request must be approved before blood can be issued"
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const previousIssues = await BloodIssue.find({
+        bloodRequestId: bloodRequest._id,
+        status: "ISSUED",
+      }).session(session);
+
+      const alreadyIssued = previousIssues.reduce(
+        (total, issue) => total + issue.unitsIssued,
+        0
       );
 
-      stock.unitsAvailable -= unitsFromThisStock;
+      const remainingUnits =
+        bloodRequest.unitsRequired - alreadyIssued;
 
-      // --------------------------------------------------------
-      // Update inventory status
-      // --------------------------------------------------------
-
-      if (stock.unitsAvailable === 0) {
-        stock.status = "UNAVAILABLE";
-        stock.active = false;
-      } else if (
-        stock.unitsAvailable <= stock.minimumRequiredUnits
-      ) {
-        stock.status = "LOW_STOCK";
-      } else {
-        stock.status = "AVAILABLE";
+      if (remainingUnits <= 0) {
+        const error = new Error(
+          "This blood request has already been fulfilled"
+        );
+        error.statusCode = 400;
+        throw error;
       }
 
-      stock.lastUpdatedBy = req.user.userId;
+      const requestedUnits =
+        unitsToIssue === undefined
+          ? remainingUnits
+          : Number(unitsToIssue);
 
-      await stock.save({ session });
+      if (
+        !Number.isInteger(requestedUnits) ||
+        requestedUnits <= 0
+      ) {
+        const error = new Error(
+          "Units to issue must be a positive integer"
+        );
+        error.statusCode = 400;
+        throw error;
+      }
 
-      allocations.push({
-        inventoryId: stock._id,
-        unitsIssued: unitsFromThisStock,
-      });
+      if (requestedUnits > remainingUnits) {
+        const error = new Error(
+          `Only ${remainingUnits} unit(s) remain to be fulfilled`
+        );
+        error.statusCode = 400;
+        throw error;
+      }
 
-      remainingToAllocate -= unitsFromThisStock;
-    }
-
-    // ----------------------------------------------------------
-    // Not enough blood available
-    // ----------------------------------------------------------
-
-    if (remainingToAllocate > 0) {
-      await session.abortTransaction();
-
-      return res.status(400).json({
-        success: false,
-        message:
-          "Insufficient blood inventory to fulfill this issue",
-      });
-    }
-
-    // ----------------------------------------------------------
-    // Create blood issue
-    // ----------------------------------------------------------
-
-    const issueId = createBloodRecordId("BIS");
-
-    const [bloodIssue] = await BloodIssue.create(
-      [
-        {
-          issueId,
-          bloodRequestId: bloodRequest._id,
-          patientId: bloodRequest.patientId,
-          bloodGroup: bloodRequest.bloodGroup,
-          componentType: bloodRequest.componentType,
-          unitsIssued: requestedUnits,
-          allocations,
-          issuedBy: req.user.userId,
-          status: "ISSUED",
-          issuedAt: new Date(),
-          remarks: remarks || "",
+      const inventory = await BloodInventory.find({
+        bloodGroup: bloodRequest.bloodGroup,
+        componentType: bloodRequest.componentType,
+        active: true,
+        expiryDate: { $gt: new Date() },
+        unitsAvailable: { $gt: 0 },
+        status: {
+          $in: ["AVAILABLE", "LOW_STOCK"],
         },
-      ],
-      { session }
-    );
+      })
+        .sort({ expiryDate: 1 })
+        .session(session);
 
-    // ----------------------------------------------------------
-    // Calculate total fulfilled units
-    // ----------------------------------------------------------
+      if (!inventory.length) {
+        const error = new Error(
+          "No suitable blood inventory is currently available"
+        );
+        error.statusCode = 400;
+        throw error;
+      }
 
-    const allIssues = await BloodIssue.find({
-      bloodRequestId: bloodRequest._id,
-      status: "ISSUED",
-    }).session(session);
+      let remainingToAllocate = requestedUnits;
+      const allocations = [];
 
-    const totalIssued = allIssues.reduce(
-      (total, issue) => total + issue.unitsIssued,
-      0
-    );
+      for (const stock of inventory) {
+        if (remainingToAllocate <= 0) {
+          break;
+        }
 
-    // ----------------------------------------------------------
-    // Update blood request
-    // ----------------------------------------------------------
+        const unitsFromThisStock = Math.min(
+          stock.unitsAvailable,
+          remainingToAllocate
+        );
 
-    if (totalIssued >= bloodRequest.unitsRequired) {
-      bloodRequest.status = "FULFILLED";
-      bloodRequest.fulfilledAt = new Date();
-    } else {
-      bloodRequest.status = "PARTIALLY_FULFILLED";
-    }
+        stock.unitsAvailable -= unitsFromThisStock;
 
-    await bloodRequest.save({ session });
+        if (stock.unitsAvailable === 0) {
+          stock.status = "UNAVAILABLE";
+          stock.active = false;
+        } else if (
+          stock.unitsAvailable <= stock.minimumRequiredUnits
+        ) {
+          stock.status = "LOW_STOCK";
+        } else {
+          stock.status = "AVAILABLE";
+        }
 
-    await session.commitTransaction();
+        stock.lastUpdatedBy = req.user.userId;
+        await stock.save({ session });
 
-    const populatedIssue = await BloodIssue.findById(
-      bloodIssue._id
-    )
+        allocations.push({
+          inventoryId: stock._id,
+          unitsIssued: unitsFromThisStock,
+        });
+
+        remainingToAllocate -= unitsFromThisStock;
+      }
+
+      if (remainingToAllocate > 0) {
+        const error = new Error(
+          "Insufficient blood inventory to fulfill this issue"
+        );
+        error.statusCode = 400;
+        throw error;
+      }
+
+      const [bloodIssue] = await BloodIssue.create(
+        [
+          {
+            issueId: createBloodRecordId("BIS"),
+            bloodRequestId: bloodRequest._id,
+            patientId: bloodRequest.patientId,
+            bloodGroup: bloodRequest.bloodGroup,
+            componentType: bloodRequest.componentType,
+            unitsIssued: requestedUnits,
+            allocations,
+            issuedBy: req.user.userId,
+            status: "ISSUED",
+            issuedAt: new Date(),
+            remarks: remarks || "",
+          },
+        ],
+        { session }
+      );
+
+      const totalIssued = alreadyIssued + requestedUnits;
+
+      bloodRequest.status =
+        totalIssued >= bloodRequest.unitsRequired
+          ? "FULFILLED"
+          : "PARTIALLY_FULFILLED";
+
+      if (bloodRequest.status === "FULFILLED") {
+        bloodRequest.fulfilledAt = new Date();
+      }
+
+      await bloodRequest.save({ session });
+
+      issueId = bloodIssue._id;
+    });
+
+    const populatedIssue = await BloodIssue.findById(issueId)
       .populate("patientId")
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId");
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: "Blood issued successfully",
       issue: populatedIssue,
     });
   } catch (error) {
-    await session.abortTransaction();
-    next(error);
+    if (session.inTransaction()) {
+      await session.abortTransaction();
+    }
+
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return next(error);
   } finally {
-    session.endSession();
+    await session.endSession();
   }
 };
 
