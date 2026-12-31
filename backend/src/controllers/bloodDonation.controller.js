@@ -1,3 +1,4 @@
+const mongoose = require("mongoose");
 const BloodDonation = require("../models/BloodDonation");
 const BloodInventory = require("../models/BloodInventory");
 const {
@@ -235,77 +236,133 @@ const updateBloodDonationStatus = async (req, res, next) => {
 };
 
 const acceptBloodDonation = async (req, res, next) => {
+  const session = await mongoose.startSession();
+
+  let donation;
+  let inventory;
+
   try {
-    const donation = await BloodDonation.findById(req.params.id);
+    await session.withTransaction(async () => {
+      // Only a screened donation can be accepted.
+      donation = await BloodDonation.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          screeningStatus: "PASSED",
+          donationStatus: "SCREENING",
+        },
+        {
+          $set: {
+            donationStatus: "ACCEPTED",
+          },
+        },
+        {
+          returnDocument: "after",
+          session,
+          runValidators: true,
+        }
+      );
 
-    if (!donation) {
-      return res.status(404).json({
-        success: false,
-        message: "Blood donation not found",
-      });
-    }
+      if (!donation) {
+        const existingDonation = await BloodDonation.findById(
+          req.params.id
+        ).session(session);
 
-    if (donation.screeningStatus !== "PASSED") {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Donation must pass screening before it can be accepted",
-      });
-    }
+        const error = new Error(
+          !existingDonation
+            ? "Blood donation not found"
+            : existingDonation.donationStatus === "ACCEPTED"
+              ? "This donation has already been accepted"
+              : existingDonation.screeningStatus !== "PASSED"
+                ? "Donation must pass screening before it can be accepted"
+                : "Donation must be in screening before it can be accepted"
+        );
 
-    if (donation.donationStatus === "ACCEPTED") {
-      return res.status(409).json({
-        success: false,
-        message: "This donation has already been accepted",
-      });
-    }
+        error.statusCode = !existingDonation
+          ? 404
+          : existingDonation.donationStatus === "ACCEPTED"
+            ? 409
+            : 400;
 
-    if (donation.donationStatus !== "SCREENING") {
-      return res.status(400).json({
-        success: false,
-        message: "Donation must be in screening before it can be accepted",
-      });
-    }
+        throw error;
+      }
 
-    donation.donationStatus = "ACCEPTED";
-    await donation.save();
+      // Add donated units to the matching active inventory batch.
+      inventory = await BloodInventory.findOneAndUpdate(
+        {
+          bloodGroup: donation.donorBloodGroup,
+          componentType: donation.componentType,
+          expiryDate: donation.expiryDate,
+          active: true,
+        },
+        {
+          $inc: {
+            unitsAvailable: donation.unitsDonated,
+          },
+          $set: {
+            lastUpdatedBy: req.user.userId,
+          },
+          $setOnInsert: {
+            minimumRequiredUnits: 5,
+            storageLocation: "Blood Bank",
+            active: true,
+          },
+        },
+        {
+          returnDocument: "after",
+          upsert: true,
+          session,
+          runValidators: true,
+          setDefaultsOnInsert: true,
+        }
+      );
 
-    let inventory = await BloodInventory.findOne({
-      bloodGroup: donation.donorBloodGroup,
-      componentType: donation.componentType,
-      expiryDate: donation.expiryDate,
-      active: true,
-    });
-
-    if (inventory) {
-      inventory.unitsAvailable += donation.unitsDonated;
-
+      // Update stock status using the final inventory quantity.
       inventory.status =
         inventory.unitsAvailable <= inventory.minimumRequiredUnits
           ? "LOW_STOCK"
           : "AVAILABLE";
 
-      inventory.lastUpdatedBy = req.user.userId;
+      await inventory.save({ session });
+    });
 
-      await inventory.save();
-    } else {
-      inventory = await BloodInventory.create({
-        bloodGroup: donation.donorBloodGroup,
-        componentType: donation.componentType,
-        unitsAvailable: donation.unitsDonated,
-        minimumRequiredUnits: 5,
-        expiryDate: donation.expiryDate,
-        storageLocation: "Blood Bank",
-        status:
-          donation.unitsDonated <= 5
-            ? "LOW_STOCK"
-            : "AVAILABLE",
-        lastUpdatedBy: req.user.userId,
-        active: true,
-      });
+    // Transaction has committed successfully.
+    // Publish events only after the database commit.
+    try {
+      const io = req.app.get("io");
+      const bloodPublicIo = req.app.get("bloodPublicIo");
+      const updatedAt = new Date().toISOString();
+
+      if (bloodPublicIo) {
+        bloodPublicIo.emit("blood:inventory_updated", {
+          updatedAt,
+        });
+      }
+
+      if (io) {
+        const payload = {
+          action: "DONATION_ACCEPTED",
+          updatedAt,
+          inventory: {
+            id: inventory._id.toString(),
+            bloodGroup: inventory.bloodGroup,
+            componentType: inventory.componentType,
+            unitsAvailable: inventory.unitsAvailable,
+            status: inventory.status,
+          },
+        };
+
+        io.to("blood-bank:staff")
+          .to("admins")
+          .emit("blood:inventory_internal_updated", payload);
+      }
+    } catch (socketError) {
+      console.error(
+        "Blood inventory event publishing failed:",
+        socketError.message
+      );
     }
 
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message:
         "Blood donation accepted and inventory updated successfully",
@@ -313,7 +370,16 @@ const acceptBloodDonation = async (req, res, next) => {
       inventory,
     });
   } catch (error) {
-    next(error);
+    if (error.statusCode) {
+      return res.status(error.statusCode).json({
+        success: false,
+        message: error.message,
+      });
+    }
+
+    return next(error);
+  } finally {
+    await session.endSession();
   }
 };
 

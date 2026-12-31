@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const mongoose = require("mongoose");
 
 const BloodIssue = require("../src/models/BloodIssue");
 const BloodDonation = require("../src/models/BloodDonation");
@@ -318,6 +319,74 @@ test("Blood Bank Phase 11.1 security and integrity", async (t) => {
     assert.equal(response.statusCode, 200);
     assert.equal(donation.screeningStatus, "PASSED");
     assert.equal(donation.donationStatus, "SCREENING");
+  });
+
+  await t.test("donation acceptance updates inventory inside a transaction", async (t) => {
+    const originalStartSession = mongoose.startSession;
+    const originalDonationFindOneAndUpdate = BloodDonation.findOneAndUpdate;
+    const BloodInventory = require("../src/models/BloodInventory");
+    const originalInventoryUpdate = BloodInventory.findOneAndUpdate;
+    let transactionCallbackRan = false;
+    let sessionEnded = false;
+    let inventorySaved = false;
+    const session = {
+      withTransaction: async (callback) => {
+        transactionCallbackRan = true;
+        await callback();
+      },
+      endSession: async () => {
+        sessionEnded = true;
+      },
+    };
+
+    t.after(() => {
+      mongoose.startSession = originalStartSession;
+      BloodDonation.findOneAndUpdate = originalDonationFindOneAndUpdate;
+      BloodInventory.findOneAndUpdate = originalInventoryUpdate;
+    });
+
+    mongoose.startSession = async () => session;
+    const donation = {
+      donorBloodGroup: "A+",
+      componentType: "RED_CELLS",
+      unitsDonated: 2,
+    };
+    BloodDonation.findOneAndUpdate = async () => donation;
+    BloodInventory.findOneAndUpdate = async () => ({
+      _id: { toString: () => "inventory-a" },
+      unitsAvailable: 7,
+      minimumRequiredUnits: 5,
+      save: async () => {
+        inventorySaved = true;
+      },
+    });
+
+    const events = [];
+    const controller = require("../src/controllers/bloodDonation.controller");
+    const response = makeResponse();
+
+    await controller.acceptBloodDonation(
+      {
+        params: { id: "donation-a" },
+        user: { userId: "staff-a" },
+        app: {
+          get: (name) =>
+            name === "io"
+              ? { to: () => ({ to: () => ({ emit: (...args) => events.push(args) }) }) }
+              : { emit: (...args) => events.push(args) },
+        },
+      },
+      response,
+      (error) => assert.fail(error)
+    );
+
+    assert.equal(transactionCallbackRan, true);
+    assert.equal(inventorySaved, true);
+    assert.equal(sessionEnded, true);
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.body.donation, donation);
+    assert.equal(response.body.inventory.status, "AVAILABLE");
+    assert.equal(events.length, 2);
   });
 
   await t.test("issue creation cannot set a cancelled status", () => {

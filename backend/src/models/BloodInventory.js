@@ -81,10 +81,19 @@ const bloodInventorySchema = new mongoose.Schema(
   }
 );
 
-bloodInventorySchema.index({
-  bloodGroup: 1,
-  componentType: 1,
-});
+bloodInventorySchema.index(
+  {
+    bloodGroup: 1,
+    componentType: 1,
+    expiryDate: 1,
+  },
+  {
+    unique: true,
+    partialFilterExpression: {
+      active: true,
+    },
+  }
+);
 
 bloodInventorySchema.index({
   expiryDate: 1,
