@@ -324,8 +324,8 @@ export default function BloodBankPublic() {
           <span className="bb-path-icon">✚</span>
           <h3>Medical professional</h3>
           <p>
-            Doctors can use the authenticated hospital workflow
-            to submit a clinical blood requisition.
+            Doctors and hospital staff should contact the Blood Bank
+            team to coordinate a clinical requisition.
           </p>
           <Link to="/login">Hospital staff login →</Link>
         </article>

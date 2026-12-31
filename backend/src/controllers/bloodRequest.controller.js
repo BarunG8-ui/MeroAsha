@@ -1,11 +1,11 @@
 
 const BloodRequest = require("../models/BloodRequest");
-const Patient = require("../models/Patient");
+const BloodIssue = require("../models/BloodIssue");
 const emitReportsUpdated = require("../utils/reportEvents");
-
-const generateRequestId = () => {
-  return `BRQ-${Math.floor(100000 + Math.random() * 900000)}`;
-};
+const {
+  createWithUniqueBloodRecordId,
+  validateRequestStatusTransition,
+} = require("../utils/bloodBankWorkflow");
 
 // ============================================================
 // CREATE BLOOD REQUEST
@@ -13,8 +13,9 @@ const generateRequestId = () => {
 
 const createBloodRequest = async (req, res, next) => {
   try {
+    const body = req.body || {};
     const {
-      patientId,
+      patientId: requestedPatientId,
       bloodGroup,
       componentType,
       unitsRequired,
@@ -22,10 +23,9 @@ const createBloodRequest = async (req, res, next) => {
       reason,
       requiredBy,
       remarks,
-    } = req.body;
+    } = body;
 
     if (
-      !patientId ||
       !bloodGroup ||
       !componentType ||
       !unitsRequired ||
@@ -34,32 +34,46 @@ const createBloodRequest = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message:
-          "Patient ID, blood group, component type, units required and reason are required",
+          "Blood group, component type, units required and reason are required",
       });
     }
 
-    const patient = await Patient.findById(patientId);
+    const patientId = req.user.patientId;
 
-    if (!patient) {
-      return res.status(404).json({
+    if (!patientId) {
+      return res.status(403).json({
         success: false,
-        message: "Patient not found",
+        message: "An active patient profile is required to create a blood request",
       });
     }
 
-    const request = await BloodRequest.create({
-      requestId: generateRequestId(),
-      patientId: patient._id,
-      requestedBy: req.user.userId,
-      bloodGroup,
-      componentType,
-      unitsRequired,
-      urgency: urgency || "NORMAL",
-      reason,
-      requiredBy: requiredBy || null,
-      status: "REQUESTED",
-      remarks: remarks || "",
-    });
+    if (
+      requestedPatientId &&
+      String(requestedPatientId) !== String(patientId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only create blood requests for your own patient profile",
+      });
+    }
+
+    const request = await createWithUniqueBloodRecordId(
+      BloodRequest,
+      "requestId",
+      "BRQ",
+      {
+        patientId,
+        requestedBy: req.user.userId,
+        bloodGroup,
+        componentType,
+        unitsRequired,
+        urgency: urgency || "NORMAL",
+        reason,
+        requiredBy: requiredBy || null,
+        status: "REQUESTED",
+        remarks: remarks || "",
+      }
+    );
 
     // Notify admin reports dashboard
     emitReportsUpdated(req, "BloodRequest", "created");
@@ -112,11 +126,7 @@ const getBloodRequests = async (req, res, next) => {
 
 const getMyBloodRequests = async (req, res, next) => {
   try {
-    const patient = await Patient.findOne({
-      userId: req.user.userId,
-    });
-
-    if (!patient) {
+    if (!req.user.patientId) {
       return res.status(404).json({
         success: false,
         message: "Patient profile not found",
@@ -124,7 +134,7 @@ const getMyBloodRequests = async (req, res, next) => {
     }
 
     const requests = await BloodRequest.find({
-      patientId: patient._id,
+      patientId: req.user.patientId,
     })
       .populate("requestedBy", "name email role")
       .populate("approvedBy", "name email role")
@@ -148,13 +158,7 @@ const getMyBloodRequests = async (req, res, next) => {
 
 const getBloodRequestById = async (req, res, next) => {
   try {
-    const request = await BloodRequest.findById(req.params.id)
-      .populate(
-        "patientId",
-        "patientId userId dateOfBirth gender bloodGroup"
-      )
-      .populate("requestedBy", "name email role")
-      .populate("approvedBy", "name email role");
+    const request = await BloodRequest.findById(req.params.id);
 
     if (!request) {
       return res.status(404).json({
@@ -162,6 +166,25 @@ const getBloodRequestById = async (req, res, next) => {
         message: "Blood request not found",
       });
     }
+
+    if (
+      req.user.role === "PATIENT" &&
+      String(request.patientId) !== String(req.user.patientId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You are not authorized to view this blood request",
+      });
+    }
+
+    await request.populate([
+      {
+        path: "patientId",
+        select: "patientId userId dateOfBirth gender bloodGroup",
+      },
+      { path: "requestedBy", select: "name email role" },
+      { path: "approvedBy", select: "name email role" },
+    ]);
 
     res.status(200).json({
       success: true,
@@ -183,28 +206,34 @@ const updateBloodRequestStatus = async (req, res, next) => {
       remarks,
     } = req.body;
 
-    const allowedStatuses = [
-      "REQUESTED",
-      "APPROVED",
-      "PARTIALLY_FULFILLED",
-      "FULFILLED",
-      "REJECTED",
-      "CANCELLED",
-    ];
-
-    if (!allowedStatuses.includes(status)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid blood request status",
-      });
-    }
-
     const request = await BloodRequest.findById(req.params.id);
 
     if (!request) {
       return res.status(404).json({
         success: false,
         message: "Blood request not found",
+      });
+    }
+
+    const issues = await BloodIssue.find({
+      bloodRequestId: request._id,
+      status: "ISSUED",
+    }).select("unitsIssued");
+    const issuedUnits = issues.reduce(
+      (total, issue) => total + Number(issue.unitsIssued || 0),
+      0
+    );
+    const transitionError = validateRequestStatusTransition(
+      request.status,
+      status,
+      issuedUnits,
+      Number(request.unitsRequired)
+    );
+
+    if (transitionError) {
+      return res.status(400).json({
+        success: false,
+        message: transitionError,
       });
     }
 

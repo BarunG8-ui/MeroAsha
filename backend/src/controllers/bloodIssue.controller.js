@@ -3,16 +3,25 @@ const mongoose = require("mongoose");
 const BloodIssue = require("../models/BloodIssue");
 const BloodRequest = require("../models/BloodRequest");
 const BloodInventory = require("../models/BloodInventory");
-
-const generateIssueId = () => {
-  return `BIS-${Math.floor(100000 + Math.random() * 900000)}`;
-};
+const {
+  createBloodRecordId,
+  validateIssueCreationStatus,
+} = require("../utils/bloodBankWorkflow");
 
 // ============================================================
 // ISSUE BLOOD
 // ============================================================
 
 const issueBlood = async (req, res, next) => {
+  const statusError = validateIssueCreationStatus(req.body?.status);
+
+  if (statusError) {
+    return res.status(400).json({
+      success: false,
+      message: statusError,
+    });
+  }
+
   const session = await mongoose.startSession();
 
   try {
@@ -205,7 +214,7 @@ const issueBlood = async (req, res, next) => {
     // Create blood issue
     // ----------------------------------------------------------
 
-    const issueId = generateIssueId();
+    const issueId = createBloodRecordId("BIS");
 
     const [bloodIssue] = await BloodIssue.create(
       [

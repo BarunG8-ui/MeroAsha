@@ -1,12 +1,14 @@
 const BloodDonation = require("../models/BloodDonation");
 const BloodInventory = require("../models/BloodInventory");
-
-const generateDonationId = () => {
-  return `DON-${Math.floor(100000 + Math.random() * 900000)}`;
-};
+const {
+  createWithUniqueBloodRecordId,
+  validateDonationStatusTransition,
+  validateScreeningTransition,
+} = require("../utils/bloodBankWorkflow");
 
 const createBloodDonation = async (req, res, next) => {
   try {
+    const body = req.body || {};
     const {
       donorName,
       donorPhone,
@@ -17,7 +19,7 @@ const createBloodDonation = async (req, res, next) => {
       screeningStatus,
       donationStatus,
       remarks,
-    } = req.body;
+    } = body;
 
     if (
       !donorName ||
@@ -34,19 +36,50 @@ const createBloodDonation = async (req, res, next) => {
       });
     }
 
-    const donation = await BloodDonation.create({
-      donationId: generateDonationId(),
-      donorName,
-      donorPhone,
-      donorBloodGroup,
-      componentType,
-      unitsDonated,
-      expiryDate,
-      screeningStatus: screeningStatus || "PENDING",
-      donationStatus: donationStatus || "REGISTERED",
-      collectedBy: req.user.userId,
-      remarks: remarks || "",
-    });
+    if (
+      Object.hasOwn(body, "screeningStatus") ||
+      Object.hasOwn(body, "donationStatus")
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "New donations must begin in the registered and pending-screening state",
+      });
+    }
+
+    const units = Number(unitsDonated);
+    const expiry = new Date(expiryDate);
+
+    if (!Number.isInteger(units) || units < 1) {
+      return res.status(400).json({
+        success: false,
+        message: "Units donated must be a positive whole number",
+      });
+    }
+
+    if (Number.isNaN(expiry.getTime()) || expiry <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Expiry date must be a valid future date",
+      });
+    }
+
+    const donation = await createWithUniqueBloodRecordId(
+      BloodDonation,
+      "donationId",
+      "DON",
+      {
+        donorName,
+        donorPhone,
+        donorBloodGroup,
+        componentType,
+        unitsDonated: units,
+        expiryDate: expiry,
+        screeningStatus: "PENDING",
+        donationStatus: "REGISTERED",
+        collectedBy: req.user.userId,
+        remarks: remarks || "",
+      }
+    );
 
     res.status(201).json({
       success: true,
@@ -111,12 +144,82 @@ const updateBloodDonationStatus = async (req, res, next) => {
       });
     }
 
-    if (screeningStatus) {
-      donation.screeningStatus = screeningStatus;
+    if (["ACCEPTED", "REJECTED", "USED", "EXPIRED"].includes(donation.donationStatus)) {
+      return res.status(409).json({
+        success: false,
+        message: "This donation is in a terminal state and cannot be changed",
+      });
     }
 
-    if (donationStatus) {
-      donation.donationStatus = donationStatus;
+    if (screeningStatus === undefined && donationStatus === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "A screening status or donation status is required",
+      });
+    }
+
+    const nextScreeningStatus = screeningStatus ?? donation.screeningStatus;
+    const nextDonationStatus =
+      donationStatus ??
+      (nextScreeningStatus === "FAILED"
+        ? "REJECTED"
+        : nextScreeningStatus === "PASSED" &&
+            donation.donationStatus === "REGISTERED"
+          ? "SCREENING"
+          : donation.donationStatus);
+    const shouldUpdateDonationStatus =
+      donationStatus !== undefined ||
+      (screeningStatus !== undefined &&
+        ["FAILED", "PASSED"].includes(nextScreeningStatus));
+
+    if (
+      nextScreeningStatus === "FAILED" &&
+      nextDonationStatus !== "REJECTED"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A donation that failed screening must be rejected",
+      });
+    }
+
+    if (
+      nextScreeningStatus === "PASSED" &&
+      !["SCREENING", "REJECTED"].includes(nextDonationStatus)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "A passed donation must move to screening or rejection",
+      });
+    }
+    const screeningTransitionError =
+      screeningStatus === undefined
+        ? null
+        : validateScreeningTransition(
+            donation.screeningStatus,
+            nextScreeningStatus
+          );
+    const donationTransitionError =
+      !shouldUpdateDonationStatus
+        ? null
+        : validateDonationStatusTransition(
+            donation.donationStatus,
+            nextDonationStatus,
+            nextScreeningStatus
+          );
+
+    if (screeningTransitionError || donationTransitionError) {
+      return res.status(400).json({
+        success: false,
+        message: screeningTransitionError || donationTransitionError,
+      });
+    }
+
+    if (screeningStatus !== undefined) {
+      donation.screeningStatus = nextScreeningStatus;
+    }
+
+    if (shouldUpdateDonationStatus) {
+      donation.donationStatus = nextDonationStatus;
     }
 
     await donation.save();
@@ -151,9 +254,16 @@ const acceptBloodDonation = async (req, res, next) => {
     }
 
     if (donation.donationStatus === "ACCEPTED") {
-      return res.status(400).json({
+      return res.status(409).json({
         success: false,
         message: "This donation has already been accepted",
+      });
+    }
+
+    if (donation.donationStatus !== "SCREENING") {
+      return res.status(400).json({
+        success: false,
+        message: "Donation must be in screening before it can be accepted",
       });
     }
 
