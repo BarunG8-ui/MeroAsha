@@ -180,6 +180,7 @@ function PharmacyInventory() {
   // DRUGDB LIVE MEDICINE SEARCH
   const [externalSearchQuery, setExternalSearchQuery] = useState("");
   const [externalSearchResults, setExternalSearchResults] = useState([]);
+  const [externalResultsQuery, setExternalResultsQuery] = useState("");
   const [searchingExternal, setSearchingExternal] = useState(false);
 
   const [search, setSearch] = useState("");
@@ -198,32 +199,44 @@ function PharmacyInventory() {
   // SEARCH LIVE INDIAN MEDICINE CATALOGUE
   useEffect(() => {
     const query = externalSearchQuery.trim();
+    if (query.length < 2) return undefined;
 
-    if (query.length < 2) {
-      setExternalSearchResults([]);
-      setSearchingExternal(false);
-      return;
-    }
+    let active = true;
 
     const timer = setTimeout(async () => {
       try {
-        setSearchingExternal(true);
+        if (active) setSearchingExternal(true);
 
         const data = await apiRequest(
           `/medicines/external-search?q=${encodeURIComponent(query)}&limit=10`
         );
 
-        setExternalSearchResults(data.results || []);
+        if (active) {
+          setExternalSearchResults(data.results || []);
+          setExternalResultsQuery(query);
+        }
       } catch (err) {
-        console.error("DrugDB search failed:", err);
-        setExternalSearchResults([]);
+        if (active) {
+          console.error("DrugDB search failed:", err);
+          setExternalSearchResults([]);
+          setExternalResultsQuery(query);
+        }
       } finally {
-        setSearchingExternal(false);
+        if (active) setSearchingExternal(false);
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [externalSearchQuery]);
+
+  const visibleExternalSearchResults =
+    externalSearchQuery.trim().length >= 2 &&
+    externalResultsQuery === externalSearchQuery.trim()
+      ? externalSearchResults
+      : [];
 
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -259,45 +272,12 @@ function PharmacyInventory() {
   }, []);
 
   useEffect(() => {
-    let isMounted = true;
+    const timer = window.setTimeout(() => {
+      loadInventory();
+    }, 0);
 
-    const fetchInventory = async () => {
-      try {
-        const [medicineData, stockData] = await Promise.all([
-          apiRequest("/medicines?active=true"),
-          apiRequest("/medicine-stock?active=true"),
-        ]);
-
-        if (!isMounted) return;
-
-        setMedicines(
-          medicineData?.medicines ||
-          medicineData?.data?.medicines ||
-          []
-        );
-
-        setStocks(
-          stockData?.stocks ||
-          stockData?.data?.stocks ||
-          []
-        );
-      } catch (err) {
-        if (isMounted) {
-          setError(err.message || "Unable to load pharmacy inventory.");
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchInventory();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    return () => window.clearTimeout(timer);
+  }, [loadInventory]);
 
   // INVENTORY STATISTICS
   const stats = useMemo(() => {
@@ -779,18 +759,20 @@ function PharmacyInventory() {
               type="search"
               placeholder="Search medicine, e.g. Dolo 650"
               value={externalSearchQuery}
-              onChange={(event) =>
-                setExternalSearchQuery(event.target.value)
-              }
+              onChange={(event) => {
+                const value = event.target.value;
+                setExternalSearchQuery(value);
+                if (value.trim().length < 2) setSearchingExternal(false);
+              }}
             />
 
             {searchingExternal && (
               <p>Searching medicine catalogue...</p>
             )}
 
-            {externalSearchResults.length > 0 && (
+            {visibleExternalSearchResults.length > 0 && (
               <div className="drugdb-results">
-                {externalSearchResults.map((item) => {
+                {visibleExternalSearchResults.map((item) => {
                   const normalize = (value) =>
                     String(value || "").trim().toLowerCase().replace(/\s+/g, " ");
                   const itemStrength =
@@ -875,7 +857,7 @@ function PharmacyInventory() {
 
             {!searchingExternal &&
               externalSearchQuery.trim().length >= 2 &&
-              externalSearchResults.length === 0 && (
+              visibleExternalSearchResults.length === 0 && (
                 <p>No results found. You can still enter the medicine manually.</p>
               )}
           </div>

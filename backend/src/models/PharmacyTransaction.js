@@ -38,6 +38,13 @@ const pharmacyItemSchema = new mongoose.Schema(
       min: 0,
     },
 
+    purchasePrice: {
+      type: Number,
+      required: true,
+      min: 0,
+      default: 0,
+    },
+
     totalPrice: {
       type: Number,
       required: true,

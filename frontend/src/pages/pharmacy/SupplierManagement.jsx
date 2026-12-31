@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiRequest } from "../../services/api";
 import "./SupplierManagement.css";
 
@@ -24,10 +24,12 @@ function SupplierManagement() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingSupplierId, setUpdatingSupplierId] = useState(null);
+  const statusUpdateInProgress = useRef(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const loadSuppliers = async () => {
+  const loadSuppliers = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
@@ -38,11 +40,15 @@ function SupplierManagement() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    loadSuppliers();
-  }, []);
+    const timer = window.setTimeout(() => {
+      loadSuppliers();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [loadSuppliers]);
 
   const filteredSuppliers = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -136,6 +142,8 @@ function SupplierManagement() {
   };
 
   const handleStatus = async (supplier) => {
+    if (statusUpdateInProgress.current) return;
+
     const active = !supplier.active;
 
     if (
@@ -146,7 +154,9 @@ function SupplierManagement() {
       return;
     }
 
+    statusUpdateInProgress.current = true;
     try {
+      setUpdatingSupplierId(supplier._id);
       setError("");
       setMessage("");
 
@@ -162,6 +172,9 @@ function SupplierManagement() {
       await loadSuppliers();
     } catch (err) {
       setError(err.message || "Unable to update supplier status.");
+    } finally {
+      statusUpdateInProgress.current = false;
+      setUpdatingSupplierId(null);
     }
   };
 
@@ -422,8 +435,13 @@ function SupplierManagement() {
                               : "supplier-activate-btn"
                           }
                           onClick={() => handleStatus(supplier)}
+                          disabled={Boolean(updatingSupplierId)}
                         >
-                          {supplier.active ? "Deactivate" : "Activate"}
+                          {updatingSupplierId === supplier._id
+                            ? "Updating..."
+                            : supplier.active
+                              ? "Deactivate"
+                              : "Activate"}
                         </button>
                       </div>
                     </td>

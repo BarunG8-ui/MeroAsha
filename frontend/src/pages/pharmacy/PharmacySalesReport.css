@@ -1,0 +1,263 @@
+.pharmacy-sales-report {
+  padding: 24px;
+  color: #1f2937;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.sales-report-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.sales-report-header h1 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.sales-report-header p {
+  margin-top: 8px;
+  color: #6b7280;
+}
+
+.sales-report-header button,
+.sales-report-filters button {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 18px;
+  background: #2563eb;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sales-report-header button:disabled,
+.sales-report-filters button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sales-report-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  padding: 18px;
+  margin-bottom: 24px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.sales-report-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sales-report-filters input {
+  padding: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  font: inherit;
+}
+
+.sales-report-summary {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.sales-report-summary article {
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.sales-report-summary article span {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.sales-report-summary article strong {
+  font-size: 21px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.sales-report-table-section {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.sales-report-table-section h2 {
+  margin: 0 0 18px;
+  font-size: 19px;
+}
+
+.sales-report-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sales-report-table-wrapper table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.sales-report-table-wrapper th,
+.sales-report-table-wrapper td {
+  padding: 13px 12px;
+  text-align: left;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.sales-report-table-wrapper th {
+  background: #f9fafb;
+  color: #4b5563;
+  font-weight: 700;
+}
+
+.sales-report-table-wrapper tbody tr:hover {
+  background: #f9fafb;
+}
+
+.sales-report-error,
+.sales-report-warning {
+  padding: 14px 16px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+
+.sales-report-error {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.sales-report-warning {
+  background: #fffbeb;
+  color: #92400e;
+}
+
+@media (max-width: 1100px) {
+  .sales-report-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  .pharmacy-sales-report {
+    padding: 14px;
+  }
+
+  .sales-report-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sales-report-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .sales-report-table-section {
+    padding: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .sales-report-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sales-report-advanced-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 12px;
+  margin: 16px 0 20px;
+}
+
+.sales-report-advanced-filters input,
+.sales-report-advanced-filters select {
+  width: 100%;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 14px;
+  outline: none;
+}
+
+.sales-report-advanced-filters input:focus,
+.sales-report-advanced-filters select:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+@media (max-width: 768px) {
+  .sales-report-advanced-filters {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sales-report-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 20px 0;
+  padding: 14px;
+}
+
+.sales-report-pagination button {
+  padding: 9px 18px;
+  border: 1px solid #2563eb;
+  border-radius: 7px;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.sales-report-pagination button:disabled {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.sales-report-pagination span {
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+@media (max-width: 480px) {
+  .sales-report-pagination {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .sales-report-pagination button {
+    padding: 8px 12px;
+  }
+}

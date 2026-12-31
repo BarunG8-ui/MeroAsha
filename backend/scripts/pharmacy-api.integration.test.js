@@ -753,6 +753,120 @@ test("MeroAsha Pharmacy Integration Tests", async (t) => {
     assert.equal(invalidPagination.status, 400);
   });
 
+  await t.test("13. Control access to pharmacy sales reports", async () => {
+    const pharmacistResult = await api(
+      "/api/pharmacy/reports/sales",
+      { token: pharmacistToken }
+    );
+
+    const receptionistResult = await api(
+      "/api/pharmacy/reports/sales",
+      { token: receptionistToken }
+    );
+
+    const doctorResult = await api(
+      "/api/pharmacy/reports/sales",
+      { token: doctorToken }
+    );
+
+    const unauthenticatedResult = await api(
+      "/api/pharmacy/reports/sales"
+    );
+
+    assert.equal(pharmacistResult.status, 200);
+    assert.equal(receptionistResult.status, 200);
+    assert.equal(doctorResult.status, 403);
+    assert.equal(unauthenticatedResult.status, 401);
+
+    assert.equal(pharmacistResult.body.success, true);
+    assert.ok(Array.isArray(pharmacistResult.body.report));
+  });
+
+  await t.test("14. Filter and paginate pharmacy sales reports", async () => {
+    const result = await api(
+      "/api/pharmacy/reports/sales?page=1&limit=1",
+      { token: pharmacistToken }
+    );
+
+    assert.equal(result.status, 200);
+    assert.equal(result.body.success, true);
+
+    assert.ok(Array.isArray(result.body.report));
+    assert.ok(result.body.report.length >= 0);
+
+    assert.ok(result.body.pagination);
+    assert.equal(result.body.pagination.currentPage, 1);
+    assert.equal(result.body.pagination.pageSize, 1);
+
+    const invalidPage = await api(
+      "/api/pharmacy/reports/sales?page=0&limit=500",
+      { token: pharmacistToken }
+    );
+
+    assert.equal(invalidPage.status, 400);
+    assert.equal(invalidPage.body.success, false);
+  });
+
+  await t.test(
+    "15. Calculate sales revenue when item totalPrice is zero",
+    async () => {
+      const medicine = await createMedicine(
+        "Zero Total Revenue Medicine",
+        false
+      );
+
+      const stock = await createStock(
+        medicine,
+        "ZERO-TOTAL",
+        10,
+        30,
+        12
+      );
+
+      const transactionId = `ZERO-TOTAL-${runId}`;
+
+      track(
+        "transactions",
+        await PharmacyTransaction.create({
+          transactionId,
+          saleType: "OTC",
+          channel: "RETAIL",
+          dispensedBy: receptionist._id,
+          items: [
+            {
+              medicineId: medicine._id,
+              stockId: stock._id,
+              medicineName: medicine.name,
+              batchNumber: stock.batchNumber,
+              quantity: 2,
+              unitPrice: 12,
+              purchasePrice: 5,
+              totalPrice: 0,
+            },
+          ],
+          totalAmount: 0,
+          paymentMethod: "CASH",
+          paymentStatus: "PAID",
+          dispensingStatus: "DISPENSED",
+          dispensedAt: new Date(),
+        })
+      );
+
+      const result = await api(
+        `/api/pharmacy/reports/sales?search=${transactionId}`,
+        { token: pharmacistToken }
+      );
+
+      assert.equal(result.status, 200);
+      assert.equal(result.body.success, true);
+
+      assert.equal(result.body.report.length, 1);
+      assert.equal(result.body.report[0].revenue, 24);
+      assert.equal(result.body.totals.totalRevenue, 24);
+      assert.equal(result.body.totals.totalItemsSold, 2);
+    }
+  );
+
   console.log("\nPharmacy integration tests completed.");
 });
 

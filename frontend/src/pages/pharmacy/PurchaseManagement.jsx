@@ -18,7 +18,26 @@ const money = (value) =>
 
 const dateValue = (value) => {
   if (!value) return "";
-  return new Date(value).toISOString().slice(0, 10);
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    return value.slice(0, 10);
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const isValidFutureDate = (value, today) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value <= today) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(year, month - 1, day);
+  return (
+    parsed.getFullYear() === year &&
+    parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day
+  );
 };
 
 function PurchaseManagement() {
@@ -68,8 +87,25 @@ function PurchaseManagement() {
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = window.setTimeout(() => {
+      loadData();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [loadData]);
+
+  useEffect(() => {
+    if (!receivingOrder) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !saving) {
+        setReceivingOrder(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [receivingOrder, saving]);
 
   const updateItem = (index, field, value) => {
     setItems((previous) =>
@@ -203,16 +239,26 @@ function PurchaseManagement() {
 
     if (!receivingOrder) return;
 
-    const receivingItems = receivingOrder.items
-      .filter((item) => {
-        const quantity = Number(receipts[item._id]?.receivedQuantity || 0);
-        return quantity > 0;
-      })
-      .map((item) => ({
+    const enteredReceipts = receivingOrder.items.map((item) => {
+      const receipt = receipts[item._id] || {};
+      const quantityText = String(receipt.receivedQuantity ?? "").trim();
+      return {
         itemId: item._id,
-        receivedQuantity: Number(receipts[item._id].receivedQuantity),
-        batchNumber: receipts[item._id].batchNumber.trim(),
-        expiryDate: receipts[item._id].expiryDate,
+        remaining: Number(item.orderedQuantity) - Number(item.receivedQuantity),
+        quantityText,
+        receivedQuantity: quantityText ? Number(quantityText) : 0,
+        batchNumber: String(receipt.batchNumber || "").trim(),
+        expiryDate: receipt.expiryDate || "",
+      };
+    });
+
+    const receivingItems = enteredReceipts
+      .filter((item) => item.receivedQuantity > 0)
+      .map(({ itemId, receivedQuantity, batchNumber, expiryDate }) => ({
+        itemId,
+        receivedQuantity,
+        batchNumber,
+        expiryDate,
       }));
 
     if (!receivingItems.length) {
@@ -220,16 +266,24 @@ function PurchaseManagement() {
       return;
     }
 
-    if (
-      receivingItems.some(
-        (item) =>
-          !Number.isInteger(item.receivedQuantity) ||
-          item.receivedQuantity <= 0 ||
-          !item.batchNumber ||
-          !item.expiryDate
-      )
-    ) {
-      setError("Enter valid quantities, batch numbers, and expiry dates.");
+    const today = dateValue(new Date());
+    const invalidQuantity = enteredReceipts.some(
+      (item) =>
+        (item.quantityText &&
+          (!Number.isInteger(item.receivedQuantity) ||
+            item.receivedQuantity < 0 ||
+            item.receivedQuantity > item.remaining))
+    );
+    const invalidDetails = receivingItems.some(
+      (item) =>
+        !item.batchNumber ||
+        !isValidFutureDate(item.expiryDate, today)
+    );
+
+    if (invalidQuantity || invalidDetails) {
+      setError(
+        "Received quantities must be whole numbers within the remaining amount. Enter a batch number and future expiry date for each received item."
+      );
       return;
     }
 
@@ -589,10 +643,15 @@ function PurchaseManagement() {
 
       {receivingOrder && (
         <div className="purchase-modal-backdrop">
-          <section className="purchase-modal">
+          <section
+            className="purchase-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="purchase-receive-title"
+          >
             <div className="purchase-panel-heading">
               <div>
-                <h2>Receive purchase order</h2>
+                <h2 id="purchase-receive-title">Receive purchase order</h2>
                 <p>{receivingOrder.orderNumber}</p>
               </div>
               <button

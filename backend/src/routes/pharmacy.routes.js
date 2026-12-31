@@ -10,6 +10,13 @@ const {
   getMyPharmacyHistory,
 } = require("../controllers/pharmacy.controller");
 
+const {
+  getPharmacyAnalytics,
+} = require("../controllers/pharmacyAnalytics.controller");
+const {
+  getPharmacySalesReport,
+} = require("../controllers/pharmacyReport.controller");
+
 const { authenticate } = require("../middleware/auth.middleware");
 const { authorizeRoles } = require("../middleware/role.middleware");
 
@@ -57,6 +64,22 @@ router.get(
   authenticate,
   authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN", "PATIENT"),
   getPharmacyTransactionById
+);
+
+// Pharmacy sales analytics
+router.get(
+  "/analytics",
+  authenticate,
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
+  getPharmacyAnalytics
+);
+
+// Pharmacy sales report
+router.get(
+  "/reports/sales",
+  authenticate,
+  authorizeRoles("PHARMACIST", "PHARMACY_RECEPTIONIST", "ADMIN"),
+  getPharmacySalesReport
 );
 
 // ============================================================

@@ -85,6 +85,7 @@ function ProtectedLayout() {
 
   const pharmacistLinks = [
     { label: "Pharmacy Dashboard", path: "/pharmacy/dashboard", icon: "▦" },
+    { label: "Sales Reports", path: "/pharmacy/reports", icon: "▤" },
     { label: "Pharmacy POS", path: "/pharmacy/pos", icon: "▣" },
     { label: "Pharmacy Inventory", path: "/pharmacy/inventory", icon: "▤" },
     { label: "Suppliers", path: "/pharmacy/suppliers", icon: "▣" },

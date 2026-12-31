@@ -105,7 +105,11 @@ function PharmacyPOS() {
 
   // LOAD PRESCRIPTIONS WHEN POS OPENS
   useEffect(() => {
-    loadPrescriptions();
+    const timer = window.setTimeout(() => {
+      loadPrescriptions();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, []);
 
   // AVAILABLE INVENTORY
@@ -309,7 +313,14 @@ function PharmacyPOS() {
       setSelectedPrescription("");
       setPrescriptionNotes("");
 
-      await Promise.all([loadPrescriptions(), refreshInventory()]);
+      await loadPrescriptions();
+      try {
+        await refreshInventory();
+      } catch {
+        setPrescriptionSuccess(
+          "Prescription dispensed successfully, but inventory could not refresh. Reload inventory before the next sale."
+        );
+      }
     } catch (err) {
       setPrescriptionError(
         err.message || "Unable to dispense prescription."
@@ -370,7 +381,13 @@ function PharmacyPOS() {
       setAmountPaid("");
       setPaymentMethod("CASH");
 
-      await refreshInventory();
+      try {
+        await refreshInventory();
+      } catch {
+        setSuccess(
+          `${response.message || "Pharmacy sale completed successfully."} Inventory could not refresh; reload it before the next sale.`
+        );
+      }
     } catch (err) {
       setError(
         err.message || "Checkout failed. Please try again."

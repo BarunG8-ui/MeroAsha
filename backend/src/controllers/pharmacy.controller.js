@@ -218,6 +218,7 @@ const dispensePrescription = async (req, res, next) => {
           batchNumber: batch.batchNumber,
           quantity: allocation,
           unitPrice,
+          purchasePrice: Number(batch.purchasePrice),
           totalPrice: lineTotal,
         });
 
@@ -508,6 +509,7 @@ const checkoutOTC = async (req, res, next) => {
         batchNumber: stock.batchNumber,
         quantity,
         unitPrice,
+        purchasePrice: Number(stock.purchasePrice),
         totalPrice: lineTotal,
         hsnCode: medicine.hsnCode || "",
         gstRate: Number(medicine.gstRate || 0),

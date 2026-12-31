@@ -9,6 +9,8 @@ const LabReport = require("../models/LabReport");
 const Prescription = require("../models/Prescription");
 const PregnancyProfile = require("../models/PregnancyProfile");
 const BloodRequest = require("../models/BloodRequest");
+const PharmacyTransaction = require("../models/PharmacyTransaction");
+const MedicineStock = require("../models/MedicineStock");
 
 const REPORT_TIMEZONE = "Asia/Kolkata";
 
@@ -326,6 +328,8 @@ const getHospitalReports = async (req, res, next) => {
     next(error);
   }
 };
+
+
 
 module.exports = {
   getHospitalReports,

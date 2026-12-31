@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "../../services/api";
 import "./PharmacyInvoiceManagement.css";
 
@@ -30,6 +30,7 @@ function PharmacyInvoiceManagement() {
   const [error, setError] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const invoiceRequestId = useRef(0);
 
   const loadInvoices = useCallback(async () => {
     try {
@@ -63,10 +64,32 @@ function PharmacyInvoiceManagement() {
   }, [page, search, channel, paymentStatus, dateFrom, dateTo]);
 
   useEffect(() => {
-    loadInvoices();
+    const timer = window.setTimeout(() => {
+      loadInvoices();
+    }, 0);
+
+    return () => window.clearTimeout(timer);
   }, [loadInvoices]);
 
+  useEffect(() => {
+    if (!selectedInvoice && !detailLoading) return undefined;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        invoiceRequestId.current += 1;
+        setSelectedInvoice(null);
+        setDetailLoading(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedInvoice, detailLoading]);
+
   const openInvoice = async (invoice) => {
+    const requestId = invoiceRequestId.current + 1;
+    invoiceRequestId.current = requestId;
+
     try {
       setDetailLoading(true);
       setSelectedInvoice(null);
@@ -75,11 +98,17 @@ function PharmacyInvoiceManagement() {
         `/pharmacy/transactions/${invoice._id}`
       );
 
-      setSelectedInvoice(result.transaction);
+      if (invoiceRequestId.current === requestId) {
+        setSelectedInvoice(result.transaction);
+      }
     } catch (err) {
-      setError(err.message || "Unable to load invoice details.");
+      if (invoiceRequestId.current === requestId) {
+        setError(err.message || "Unable to load invoice details.");
+      }
     } finally {
-      setDetailLoading(false);
+      if (invoiceRequestId.current === requestId) {
+        setDetailLoading(false);
+      }
     }
   };
 
@@ -311,10 +340,14 @@ function PharmacyInvoiceManagement() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="invoice-detail-title"
+            aria-label="Invoice details"
+            aria-busy={detailLoading}
             onClick={(event) => event.stopPropagation()}
           >
             {detailLoading ? (
-              <div className="invoice-empty">Loading invoice details...</div>
+              <div className="invoice-empty" role="status">
+                Loading invoice details...
+              </div>
             ) : (
               <>
                 <div className="invoice-modal-header">

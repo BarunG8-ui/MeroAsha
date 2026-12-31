@@ -87,6 +87,7 @@ import MedicalRecordManagement from "./pages/staff/MedicalRecordManagement";
 
 import BloodBankDashboard from "./pages/blood/BloodBankDashboard";
 import PharmacyDashboard from "./pages/pharmacy/PharmacyDashboard";
+import PharmacySalesReport from "./pages/pharmacy/PharmacySalesReport";
 import PharmacyLogin from "./pages/pharmacy/PharmacyLogin";
 import PharmacyPOS from "./pages/pharmacy/PharmacyPOS";
 import PharmacyInventory from "./pages/pharmacy/PharmacyInventory";
@@ -425,6 +426,11 @@ function App() {
             <Route
               path="/pharmacy/dashboard"
               element={<PharmacyDashboard />}
+            />
+
+            <Route
+              path="/pharmacy/reports"
+              element={<PharmacySalesReport />}
             />
 
             <Route
