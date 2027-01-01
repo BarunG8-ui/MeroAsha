@@ -100,6 +100,20 @@ export const apiUpload = async (endpoint, formData, options = {}) => {
   return data;
 };
 
+// Build query string for Blood Bank APIs
+const buildBloodBankQuery = (filters = {}) => {
+  const params = new URLSearchParams();
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  });
+
+  const query = params.toString();
+  return query ? `?${query}` : "";
+};
+
 // ============================================================
 // PHASE 11 - PUBLIC BLOOD BANK
 // ============================================================
@@ -114,8 +128,10 @@ export const getPublicBloodAvailability = async () => {
 // ============================================================
 
 // Get available blood inventory
-export const getAvailableBloodInventory = async () => {
-  return await apiRequest("/blood-inventory/available");
+export const getAvailableBloodInventory = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-inventory/available${buildBloodBankQuery(filters)}`
+  );
 };
 
 // ============================================================
@@ -123,17 +139,28 @@ export const getAvailableBloodInventory = async () => {
 // ============================================================
 
 // Get blood donations
-export const getBloodDonations = async () => {
-  return await apiRequest("/blood-donations");
+export const getBloodDonations = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-donations${buildBloodBankQuery(filters)}`
+  );
 };
 
 // ============================================================
 // PHASE 11 - BLOOD REQUESTS
 // ============================================================
 
+// Get all blood requests (staff/admin)
+export const getBloodRequests = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-requests${buildBloodBankQuery(filters)}`
+  );
+};
+
 // Get logged-in patient's blood requests
-export const getMyBloodRequests = async () => {
-  return await apiRequest("/blood-requests/my");
+export const getMyBloodRequests = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-requests/my${buildBloodBankQuery(filters)}`
+  );
 };
 
 // Create a blood request
@@ -148,8 +175,32 @@ export const createBloodRequest = async (requestData) => {
 // PHASE 11 - BLOOD ISSUES
 // ============================================================
 
-// Blood issue APIs will be added after inspecting
-// the existing bloodIssue.routes.js and controller.
+// Get all blood issues (staff/admin)
+export const getBloodIssues = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-issues${buildBloodBankQuery(filters)}`
+  );
+};
+
+// Get logged-in patient's blood issues
+export const getMyBloodIssues = async (filters = {}) => {
+  return await apiRequest(
+    `/blood-issues/my${buildBloodBankQuery(filters)}`
+  );
+};
+
+// Get blood issue details
+export const getBloodIssueById = async (id) => {
+  return await apiRequest(`/blood-issues/${id}`);
+};
+
+// Issue blood (staff/admin)
+export const issueBlood = async (issueData) => {
+  return await apiRequest("/blood-issues", {
+    method: "POST",
+    body: JSON.stringify(issueData),
+  });
+};
 
 // ============================================================
 // PHASE 15 - ADMIN HOSPITAL REPORTS

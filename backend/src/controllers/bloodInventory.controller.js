@@ -1,5 +1,6 @@
 
 const BloodInventory = require("../models/BloodInventory");
+const parsePagination = require("../utils/pagination");
 
 // ============================================================
 // REAL-TIME BLOOD INVENTORY EVENTS
@@ -147,36 +148,127 @@ const createBloodInventory = async (req, res, next) => {
 const getBloodInventory = async (req, res, next) => {
   try {
     const {
+      search = "",
       bloodGroup,
       componentType,
       status,
+      active,
     } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
 
     const filter = {};
 
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedStatuses = [
+      "AVAILABLE",
+      "LOW_STOCK",
+      "EXPIRED",
+      "UNAVAILABLE",
+    ];
+
     if (bloodGroup) {
+      if (!allowedBloodGroups.includes(bloodGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid blood group.",
+        });
+      }
       filter.bloodGroup = bloodGroup;
     }
 
     if (componentType) {
+      if (!allowedComponents.includes(componentType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid component type.",
+        });
+      }
       filter.componentType = componentType;
     }
 
     if (status) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid inventory status.",
+        });
+      }
       filter.status = status;
     }
 
-    const inventory = await BloodInventory.find(filter)
+    if (active !== undefined) {
+      if (!["true", "false"].includes(active)) {
+        return res.status(400).json({
+          success: false,
+          message: "Active must be true or false.",
+        });
+      }
+      filter.active = active === "true";
+    }
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escaped, "i");
+
+      filter.$or = [
+        { storageLocation: searchRegex },
+        { bloodGroup: searchRegex },
+        { componentType: searchRegex },
+      ];
+    }
+
+    let query = BloodInventory.find(filter)
       .populate("lastUpdatedBy", "name email role")
       .sort({
         bloodGroup: 1,
         componentType: 1,
         expiryDate: 1,
+        _id: 1,
       });
+
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [inventory, total] = await Promise.all([
+      query,
+      BloodInventory.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
       count: inventory.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       inventory,
     });
   } catch (error) {
@@ -190,24 +282,84 @@ const getBloodInventory = async (req, res, next) => {
 
 const getAvailableBloodInventory = async (req, res, next) => {
   try {
-    const inventory = await BloodInventory.find({
+    const { bloodGroup, componentType } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    if (bloodGroup && !allowedBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid blood group.",
+      });
+    }
+
+    if (componentType && !allowedComponents.includes(componentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid component type.",
+      });
+    }
+
+    const filter = {
       active: true,
       unitsAvailable: { $gt: 0 },
       expiryDate: { $gt: new Date() },
-      status: {
-        $in: ["AVAILABLE", "LOW_STOCK"],
-      },
-    })
+      status: { $in: ["AVAILABLE", "LOW_STOCK"] },
+    };
+
+    if (bloodGroup) filter.bloodGroup = bloodGroup;
+    if (componentType) filter.componentType = componentType;
+
+    let query = BloodInventory.find(filter)
       .populate("lastUpdatedBy", "name email role")
       .sort({
         bloodGroup: 1,
         componentType: 1,
         expiryDate: 1,
+        _id: 1,
       });
+
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [inventory, total] = await Promise.all([
+      query,
+      BloodInventory.countDocuments(filter),
+    ]);
 
     return res.status(200).json({
       success: true,
       count: inventory.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       inventory,
     });
   } catch (error) {

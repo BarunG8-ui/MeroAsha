@@ -2,6 +2,7 @@
 const BloodRequest = require("../models/BloodRequest");
 const BloodIssue = require("../models/BloodIssue");
 const emitReportsUpdated = require("../utils/reportEvents");
+const parsePagination = require("../utils/pagination");
 const {
   createWithUniqueBloodRecordId,
   validateRequestStatusTransition,
@@ -98,7 +99,103 @@ const createBloodRequest = async (req, res, next) => {
 
 const getBloodRequests = async (req, res, next) => {
   try {
-    const requests = await BloodRequest.find()
+    const {
+      search = "",
+      bloodGroup,
+      componentType,
+      urgency,
+      status,
+    } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const filter = {};
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedUrgencies = ["NORMAL", "URGENT", "EMERGENCY"];
+
+    const allowedStatuses = [
+      "REQUESTED",
+      "APPROVED",
+      "PARTIALLY_FULFILLED",
+      "FULFILLED",
+      "REJECTED",
+      "CANCELLED",
+    ];
+
+    if (bloodGroup) {
+      if (!allowedBloodGroups.includes(bloodGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid blood group.",
+        });
+      }
+      filter.bloodGroup = bloodGroup;
+    }
+
+    if (componentType) {
+      if (!allowedComponents.includes(componentType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid component type.",
+        });
+      }
+      filter.componentType = componentType;
+    }
+
+    if (urgency) {
+      if (!allowedUrgencies.includes(urgency)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid urgency.",
+        });
+      }
+      filter.urgency = urgency;
+    }
+
+    if (status) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid request status.",
+        });
+      }
+      filter.status = status;
+    }
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escaped, "i");
+
+      filter.$or = [
+        { requestId: searchRegex },
+        { reason: searchRegex },
+      ];
+    }
+
+    let query = BloodRequest.find(filter)
       .populate(
         "patientId",
         "patientId userId dateOfBirth gender bloodGroup"
@@ -108,11 +205,29 @@ const getBloodRequests = async (req, res, next) => {
       .sort({
         urgency: -1,
         createdAt: -1,
+        _id: -1,
       });
 
-    res.status(200).json({
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [requests, total] = await Promise.all([
+      query,
+      BloodRequest.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
       success: true,
       count: requests.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       requests,
     });
   } catch (error) {
@@ -133,18 +248,122 @@ const getMyBloodRequests = async (req, res, next) => {
       });
     }
 
-    const requests = await BloodRequest.find({
+    const {
+      search = "",
+      bloodGroup,
+      componentType,
+      urgency,
+      status,
+    } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const filter = {
       patientId: req.user.patientId,
-    })
+    };
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedUrgencies = ["NORMAL", "URGENT", "EMERGENCY"];
+
+    const allowedStatuses = [
+      "REQUESTED",
+      "APPROVED",
+      "PARTIALLY_FULFILLED",
+      "FULFILLED",
+      "REJECTED",
+      "CANCELLED",
+    ];
+
+    if (bloodGroup && !allowedBloodGroups.includes(bloodGroup)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid blood group filter",
+      });
+    }
+
+    if (componentType && !allowedComponents.includes(componentType)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid component type filter",
+      });
+    }
+
+    if (urgency && !allowedUrgencies.includes(urgency)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid urgency filter",
+      });
+    }
+
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid status filter",
+      });
+    }
+
+    if (bloodGroup) filter.bloodGroup = bloodGroup;
+    if (componentType) filter.componentType = componentType;
+    if (urgency) filter.urgency = urgency;
+    if (status) filter.status = status;
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escaped, "i");
+
+      filter.$or = [
+        { requestId: searchRegex },
+        { reason: searchRegex },
+      ];
+    }
+
+    let query = BloodRequest.find(filter)
       .populate("requestedBy", "name email role")
       .populate("approvedBy", "name email role")
-      .sort({
-        createdAt: -1,
-      });
+      .sort({ createdAt: -1, _id: -1 });
 
-    res.status(200).json({
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [requests, total] = await Promise.all([
+      query,
+      BloodRequest.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
       success: true,
       count: requests.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       requests,
     });
   } catch (error) {

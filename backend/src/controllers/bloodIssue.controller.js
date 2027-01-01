@@ -7,6 +7,7 @@ const {
   createBloodRecordId,
   validateIssueCreationStatus,
 } = require("../utils/bloodBankWorkflow");
+const parsePagination = require("../utils/pagination");
 
 // ============================================================
 // ISSUE BLOOD
@@ -239,16 +240,104 @@ const issueBlood = async (req, res, next) => {
 
 const getBloodIssues = async (req, res, next) => {
   try {
-    const issues = await BloodIssue.find()
+    const {
+      search = "",
+      bloodGroup,
+      componentType,
+      status,
+    } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const filter = {};
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedStatuses = ["ISSUED", "CANCELLED"];
+
+    if (bloodGroup) {
+      if (!allowedBloodGroups.includes(bloodGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid blood group.",
+        });
+      }
+      filter.bloodGroup = bloodGroup;
+    }
+
+    if (componentType) {
+      if (!allowedComponents.includes(componentType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid component type.",
+        });
+      }
+      filter.componentType = componentType;
+    }
+
+    if (status) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid issue status.",
+        });
+      }
+      filter.status = status;
+    }
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.issueId = new RegExp(escaped, "i");
+    }
+
+    let query = BloodIssue.find(filter)
       .populate("patientId")
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId")
-      .sort({ issuedAt: -1 });
+      .sort({ issuedAt: -1, _id: -1 });
 
-    res.status(200).json({
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [issues, total] = await Promise.all([
+      query,
+      BloodIssue.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
       success: true,
       count: issues.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       issues,
     });
   } catch (error) {
@@ -275,17 +364,105 @@ const getMyBloodIssues = async (req, res, next) => {
       });
     }
 
-    const issues = await BloodIssue.find({
+    const {
+      search = "",
+      bloodGroup,
+      componentType,
+      status,
+    } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const filter = {
       patientId: patient._id,
-    })
+    };
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedStatuses = ["ISSUED", "CANCELLED"];
+
+    if (bloodGroup) {
+      if (!allowedBloodGroups.includes(bloodGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid blood group.",
+        });
+      }
+      filter.bloodGroup = bloodGroup;
+    }
+
+    if (componentType) {
+      if (!allowedComponents.includes(componentType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid component type.",
+        });
+      }
+      filter.componentType = componentType;
+    }
+
+    if (status) {
+      if (!allowedStatuses.includes(status)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid issue status.",
+        });
+      }
+      filter.status = status;
+    }
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.issueId = new RegExp(escaped, "i");
+    }
+
+    let query = BloodIssue.find(filter)
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId")
-      .sort({ issuedAt: -1 });
+      .sort({ issuedAt: -1, _id: -1 });
 
-    res.status(200).json({
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [issues, total] = await Promise.all([
+      query,
+      BloodIssue.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
       success: true,
       count: issues.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       issues,
     });
   } catch (error) {

@@ -6,6 +6,7 @@ const {
   validateDonationStatusTransition,
   validateScreeningTransition,
 } = require("../utils/bloodBankWorkflow");
+const parsePagination = require("../utils/pagination");
 
 const createBloodDonation = async (req, res, next) => {
   try {
@@ -94,13 +95,127 @@ const createBloodDonation = async (req, res, next) => {
 
 const getBloodDonations = async (req, res, next) => {
   try {
-    const donations = await BloodDonation.find()
+    const {
+      search = "",
+      donorBloodGroup,
+      componentType,
+      screeningStatus,
+      donationStatus,
+    } = req.query;
+
+    const pagination = parsePagination(req.query, {
+      optional: true,
+    });
+
+    if (pagination?.error) {
+      return res.status(400).json({
+        success: false,
+        message: pagination.error,
+      });
+    }
+
+    const filter = {};
+
+    const allowedBloodGroups = [
+      "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
+    ];
+
+    const allowedComponents = [
+      "WHOLE_BLOOD",
+      "RED_CELLS",
+      "PLASMA",
+      "PLATELETS",
+      "CRYOPRECIPITATE",
+    ];
+
+    const allowedScreeningStatuses = ["PENDING", "PASSED", "FAILED"];
+
+    const allowedDonationStatuses = [
+      "REGISTERED",
+      "SCREENING",
+      "ACCEPTED",
+      "REJECTED",
+      "USED",
+      "EXPIRED",
+    ];
+
+    if (donorBloodGroup) {
+      if (!allowedBloodGroups.includes(donorBloodGroup)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid donor blood group.",
+        });
+      }
+      filter.donorBloodGroup = donorBloodGroup;
+    }
+
+    if (componentType) {
+      if (!allowedComponents.includes(componentType)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid component type.",
+        });
+      }
+      filter.componentType = componentType;
+    }
+
+    if (screeningStatus) {
+      if (!allowedScreeningStatuses.includes(screeningStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid screening status.",
+        });
+      }
+      filter.screeningStatus = screeningStatus;
+    }
+
+    if (donationStatus) {
+      if (!allowedDonationStatuses.includes(donationStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid donation status.",
+        });
+      }
+      filter.donationStatus = donationStatus;
+    }
+
+    const searchText = String(search).trim();
+
+    if (searchText) {
+      const escaped = searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const searchRegex = new RegExp(escaped, "i");
+
+      filter.$or = [
+        { donationId: searchRegex },
+        { donorName: searchRegex },
+        { donorPhone: searchRegex },
+      ];
+    }
+
+    let query = BloodDonation.find(filter)
       .populate("collectedBy", "name email role")
-      .sort({ donationDate: -1 });
+      .sort({ donationDate: -1, _id: -1 });
+
+    if (pagination) {
+      query = query
+        .skip(pagination.skip)
+        .limit(pagination.limit);
+    }
+
+    const [donations, total] = await Promise.all([
+      query,
+      BloodDonation.countDocuments(filter),
+    ]);
 
     res.status(200).json({
       success: true,
       count: donations.length,
+      total,
+      ...(pagination && {
+        page: pagination.page,
+        limit: pagination.limit,
+        totalPages: Math.ceil(total / pagination.limit),
+      }),
       donations,
     });
   } catch (error) {
