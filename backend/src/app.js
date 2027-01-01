@@ -43,6 +43,11 @@ const bloodInventoryRoutes = require("./routes/bloodInventory.routes");
 const bloodDonationRoutes = require("./routes/bloodDonation.routes");
 const bloodRequestRoutes = require("./routes/bloodRequest.routes");
 const bloodIssueRoutes = require("./routes/bloodIssue.routes");
+const externalBloodCentreRoutes = require("./routes/externalBloodCentre.routes");
+const bloodSupplyRoutes = require("./routes/bloodSupply.routes");
+const bloodReceptionRoutes = require("./routes/bloodReception.routes");
+const bloodUnitRoutes = require("./routes/bloodUnit.routes");
+const bloodStorageRoutes = require("./routes/bloodStorage.routes");
 
 // NEW - PUBLIC BLOOD BANK ROUTE
 const bloodPublicRoutes = require("./routes/bloodPublic.routes");
@@ -290,6 +295,11 @@ app.use("/api/blood-inventory", bloodInventoryRoutes);
 app.use("/api/blood-donations", bloodDonationRoutes);
 app.use("/api/blood-requests", bloodRequestRoutes);
 app.use("/api/blood-issues", bloodIssueRoutes);
+app.use("/api/external-blood-centres", externalBloodCentreRoutes);
+app.use("/api/blood-supplies", bloodSupplyRoutes);
+app.use("/api/blood-receptions", bloodReceptionRoutes);
+app.use("/api/blood-units", bloodUnitRoutes);
+app.use("/api/blood-storage", bloodStorageRoutes);
 
 // ============================================================
 // PHASE 12 - AMBULANCE

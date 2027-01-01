@@ -1,7 +1,15 @@
 
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { io } from "socket.io-client";
-import { apiRequest } from "../../services/api";
+
+import {
+  apiRequest,
+  getBloodDonations,
+  createBloodDonation,
+  updateBloodDonationStatus,
+  acceptBloodDonation,
+} from "../../services/api";
 import "./BloodBankDashboard.css";
 
 const SOCKET_URL = "http://localhost:5001";
@@ -62,6 +70,23 @@ function BloodBankDashboard() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [connected, setConnected] = useState(false);
 
+  // BLOOD DONATION MANAGEMENT
+
+  const [donations, setDonations] = useState([]);
+  const [donationsLoading, setDonationsLoading] = useState(false);
+  const [showDonationForm, setShowDonationForm] = useState(false);
+  const [donationSaving, setDonationSaving] = useState(false);
+
+  const [donationForm, setDonationForm] = useState({
+    donorName: "",
+    donorPhone: "",
+    donorBloodGroup: "A+",
+    componentType: "WHOLE_BLOOD",
+    unitsDonated: "1",
+    expiryDate: "",
+    remarks: "",
+  });
+
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [adjustingItem, setAdjustingItem] = useState(null);
@@ -101,11 +126,168 @@ function BloodBankDashboard() {
   };
 
   // ----------------------------------------------------------
+  // BLOOD DONATION HANDLERS
+  // ----------------------------------------------------------
+
+  const loadDonations = async () => {
+    try {
+      setDonationsLoading(true);
+
+      const response = await getBloodDonations({
+        page: 1,
+        limit: 100,
+      });
+
+      const records = Array.isArray(response)
+        ? response
+        : response.donations || response.data || [];
+
+      setDonations(records);
+    } catch (err) {
+      setError(err.message || "Unable to load donations.");
+    } finally {
+      setDonationsLoading(false);
+    }
+  };
+
+  const handleDonationChange = (e) => {
+    const { name, value } = e.target;
+
+    setDonationForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const handleRegisterDonation = async (e) => {
+    e.preventDefault();
+
+    const units = Number(donationForm.unitsDonated);
+
+    if (!Number.isInteger(units) || units < 1) {
+      setError("Units donated must be a positive whole number.");
+      return;
+    }
+
+    if (
+      !donationForm.expiryDate ||
+      donationForm.expiryDate <= getToday()
+    ) {
+      setError("Please select a valid future expiry date.");
+      return;
+    }
+
+    try {
+      setDonationSaving(true);
+      setError("");
+      setSuccess("");
+
+      await createBloodDonation({
+        donorName: donationForm.donorName.trim(),
+        donorPhone: donationForm.donorPhone.trim(),
+        donorBloodGroup: donationForm.donorBloodGroup,
+        componentType: donationForm.componentType,
+        unitsDonated: units,
+        expiryDate: donationForm.expiryDate,
+        remarks: donationForm.remarks.trim(),
+      });
+
+      setSuccess("Blood donation registered successfully.");
+
+      setDonationForm({
+        donorName: "",
+        donorPhone: "",
+        donorBloodGroup: "A+",
+        componentType: "WHOLE_BLOOD",
+        unitsDonated: "1",
+        expiryDate: "",
+        remarks: "",
+      });
+
+      setShowDonationForm(false);
+
+      await loadDonations();
+    } catch (err) {
+      setError(err.message || "Unable to register donation.");
+    } finally {
+      setDonationSaving(false);
+    }
+  };
+
+  // ----------------------------------------------------------
+  // DONATION SCREENING AND ACCEPTANCE
+  // ----------------------------------------------------------
+
+  const handleDonationScreening = async (donation, screeningStatus) => {
+    const id = donation._id || donation.id;
+
+    const action = screeningStatus === "PASSED" ? "pass" : "fail";
+
+    if (!window.confirm(`Are you sure you want to ${action} this donation?`)) {
+      return;
+    }
+
+    try {
+      setDonationSaving(true);
+      setError("");
+      setSuccess("");
+
+      await updateBloodDonationStatus(id, {
+        screeningStatus,
+      });
+
+      setSuccess(
+        screeningStatus === "PASSED"
+          ? "Donation screening passed successfully."
+          : "Donation screening failed. Donation rejected."
+      );
+
+      await loadDonations();
+    } catch (err) {
+      setError(err.message || "Unable to update screening status.");
+    } finally {
+      setDonationSaving(false);
+    }
+  };
+
+  const handleAcceptDonation = async (donation) => {
+    const id = donation._id || donation.id;
+
+    if (
+      !window.confirm(
+        "Accept this donation and add its units to blood inventory?"
+      )
+    ) {
+      return;
+    }
+
+    try {
+      setDonationSaving(true);
+      setError("");
+      setSuccess("");
+
+      await acceptBloodDonation(id);
+
+      setSuccess("Donation accepted and inventory updated successfully.");
+
+      await Promise.all([
+        loadDonations(),
+        loadInventory(),
+      ]);
+    } catch (err) {
+      setError(err.message || "Unable to accept donation.");
+    } finally {
+      setDonationSaving(false);
+    }
+  };
+
+  // ----------------------------------------------------------
   // SOCKET.IO REAL-TIME CONNECTION
   // ----------------------------------------------------------
 
   useEffect(() => {
     loadInventory();
+    loadDonations();
 
     const token = localStorage.getItem("meroasha_token");
 
@@ -449,6 +631,18 @@ function BloodBankDashboard() {
 
           <button
             type="button"
+            className="secondary-btn"
+            onClick={() => {
+              setError("");
+              setSuccess("");
+              setShowDonationForm(true);
+            }}
+          >
+            + Register Donation
+          </button>
+
+          <button
+            type="button"
             className="add-inventory-btn"
             onClick={openAddForm}
           >
@@ -556,6 +750,168 @@ function BloodBankDashboard() {
             );
           })}
         </div>
+      </section>
+
+      {/* BLOOD DONATION MANAGEMENT */}
+
+      <section className="blood-dashboard-section">
+        <div className="blood-section-heading">
+          <div>
+            <h2>Blood Donation Management</h2>
+            <p>Register, screen and accept blood donations.</p>
+          </div>
+
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={loadDonations}
+            disabled={donationsLoading}
+          >
+            {donationsLoading ? "Loading..." : "↻ Refresh Donations"}
+          </button>
+        </div>
+
+        {donationsLoading ? (
+          <div className="blood-empty">Loading donations...</div>
+        ) : donations.length === 0 ? (
+          <div className="blood-empty">
+            No blood donations registered yet.
+          </div>
+        ) : (
+          <div className="blood-table-wrapper">
+            <table className="blood-inventory-table">
+              <thead>
+                <tr>
+                  <th>Donation ID</th>
+                  <th>Donor</th>
+                  <th>Phone</th>
+                  <th>Blood Group</th>
+                  <th>Component</th>
+                  <th>Units</th>
+                  <th>Expiry</th>
+                  <th>Screening</th>
+                  <th>Donation Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {donations.map((donation) => {
+                  const id = donation._id || donation.id;
+
+                  const canScreen =
+                    donation.screeningStatus === "PENDING" &&
+                    donation.donationStatus === "REGISTERED";
+
+                  const canAccept =
+                    donation.screeningStatus === "PASSED" &&
+                    donation.donationStatus === "SCREENING";
+
+                  return (
+                    <tr key={id}>
+                      <td>
+                        <strong>{donation.donationId || "—"}</strong>
+                      </td>
+
+                      <td>{donation.donorName || "—"}</td>
+
+                      <td>{donation.donorPhone || "—"}</td>
+
+                      <td>
+                        <strong className="blood-group-name">
+                          {donation.donorBloodGroup || "—"}
+                        </strong>
+                      </td>
+
+                      <td>{getComponentLabel(donation.componentType)}</td>
+
+                      <td>{donation.unitsDonated ?? 0}</td>
+
+                      <td>{formatDate(donation.expiryDate)}</td>
+
+                      <td>
+                        <span
+                          className={`blood-stock-status ${
+                            donation.screeningStatus?.toLowerCase() || ""
+                          }`}
+                        >
+                          {donation.screeningStatus || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span
+                          className={`blood-stock-status ${
+                            donation.donationStatus?.toLowerCase() || ""
+                          }`}
+                        >
+                          {donation.donationStatus || "—"}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="inventory-action-buttons">
+                          {canScreen && (
+                            <>
+                              <button
+                                type="button"
+                                className="edit-btn"
+                                disabled={donationSaving}
+                                onClick={() =>
+                                  handleDonationScreening(
+                                    donation,
+                                    "PASSED"
+                                  )
+                                }
+                              >
+                                Pass
+                              </button>
+
+                              <button
+                                type="button"
+                                className="delete-btn"
+                                disabled={donationSaving}
+                                onClick={() =>
+                                  handleDonationScreening(
+                                    donation,
+                                    "FAILED"
+                                  )
+                                }
+                              >
+                                Fail
+                              </button>
+                            </>
+                          )}
+
+                          {canAccept && (
+                            <button
+                              type="button"
+                              className="adjust-btn"
+                              disabled={donationSaving}
+                              onClick={() =>
+                                handleAcceptDonation(donation)
+                              }
+                            >
+                              Accept
+                            </button>
+                          )}
+
+                          {!canScreen && !canAccept && (
+                            <span>—</span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <p className="inventory-count">
+          Total donation records: {donations.length}
+        </p>
       </section>
 
       {/* INVENTORY TABLE */}
@@ -760,6 +1116,154 @@ function BloodBankDashboard() {
           </div>
         )}
       </section>
+
+      {/* BLOOD DONATION REGISTRATION MODAL */}
+
+      {showDonationForm && (
+        <div className="blood-modal-overlay">
+          <div className="blood-modal">
+            <div className="blood-modal-header">
+              <div>
+                <h2>Register Blood Donation</h2>
+                <p>Enter donor and collected blood details.</p>
+              </div>
+
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setShowDonationForm(false)}
+                disabled={donationSaving}
+              >
+                ×
+              </button>
+            </div>
+
+            <form onSubmit={handleRegisterDonation}>
+              <div className="blood-form-grid">
+                <div className="blood-form-field">
+                  <label>Donor Name *</label>
+                  <input
+                    type="text"
+                    name="donorName"
+                    value={donationForm.donorName}
+                    onChange={handleDonationChange}
+                    placeholder="Enter donor name"
+                    required
+                  />
+                </div>
+
+                <div className="blood-form-field">
+                  <label>Donor Phone *</label>
+                  <input
+                    type="tel"
+                    name="donorPhone"
+                    value={donationForm.donorPhone}
+                    onChange={handleDonationChange}
+                    placeholder="Enter phone number"
+                    required
+                  />
+                </div>
+
+                <div className="blood-form-field">
+                  <label>Blood Group *</label>
+                  <select
+                    name="donorBloodGroup"
+                    value={donationForm.donorBloodGroup}
+                    onChange={handleDonationChange}
+                    required
+                  >
+                    {BLOOD_GROUPS.map((group) => (
+                      <option key={group} value={group}>
+                        {group}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="blood-form-field">
+                  <label>Blood Component *</label>
+                  <select
+                    name="componentType"
+                    value={donationForm.componentType}
+                    onChange={handleDonationChange}
+                    required
+                  >
+                    {COMPONENT_TYPES.map((component) => (
+                      <option
+                        key={component.value}
+                        value={component.value}
+                      >
+                        {component.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="blood-form-field">
+                  <label>Units Donated *</label>
+                  <input
+                    type="number"
+                    name="unitsDonated"
+                    min="1"
+                    step="1"
+                    value={donationForm.unitsDonated}
+                    onChange={handleDonationChange}
+                    required
+                  />
+                </div>
+
+                <div className="blood-form-field">
+                  <label>Expiry Date *</label>
+                  <input
+                    type="date"
+                    name="expiryDate"
+                    min={getToday()}
+                    value={donationForm.expiryDate}
+                    onChange={handleDonationChange}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="blood-form-field">
+                <label>Remarks</label>
+                <input
+                  type="text"
+                  name="remarks"
+                  value={donationForm.remarks}
+                  onChange={handleDonationChange}
+                  placeholder="Optional remarks"
+                />
+              </div>
+
+              <div className="form-note">
+                New donations are automatically registered with pending
+                screening. Inventory will only increase after successful
+                screening and acceptance.
+              </div>
+
+              <div className="blood-modal-actions">
+                <button
+                  type="button"
+                  className="cancel-btn"
+                  onClick={() => setShowDonationForm(false)}
+                  disabled={donationSaving}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className="save-btn"
+                  disabled={donationSaving}
+                >
+                  {donationSaving ? "Registering..." : "Register Donation"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* ADD / EDIT INVENTORY MODAL */}
 

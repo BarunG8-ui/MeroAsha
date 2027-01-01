@@ -4,6 +4,7 @@ const {
   getUsers,
   getUserById,
   createPharmacyStaff,
+  createBloodBankStaff,
   updateUserStatus,
   updateUserRole
 } = require("../controllers/user.controller");
@@ -34,6 +35,13 @@ router.post(
   authenticate,
   authorizeRoles("ADMIN"),
   createPharmacyStaff
+);
+
+router.post(
+  "/blood-bank-staff",
+  authenticate,
+  authorizeRoles("ADMIN"),
+  createBloodBankStaff
 );
 
 router.get(

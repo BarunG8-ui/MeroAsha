@@ -225,10 +225,77 @@ const createPharmacyStaff = async (req, res, next) => {
   }
 };
 
+const createBloodBankStaff = async (req, res, next) => {
+  try {
+    const { name, email, phone, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email and password are required",
+      });
+    }
+
+    if (String(password).length < 8 || String(password).length > 128) {
+      return res.status(400).json({
+        success: false,
+        message: "Password must contain 8 to 128 characters",
+      });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists",
+      });
+    }
+
+    const passwordHash = await hashPassword(password);
+
+    const user = await User.create({
+      name: String(name).trim(),
+      email: normalizedEmail,
+      phone: phone ? String(phone).trim() : null,
+      passwordHash,
+      role: "BLOOD_BANK_STAFF",
+      active: true,
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: "Blood Bank Staff account created successfully",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        role: user.role,
+        active: user.active,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "An account with this email already exists",
+      });
+    }
+
+    next(error);
+  }
+};
+
 module.exports = {
   getUsers,
   getUserById,
   createPharmacyStaff,
+  createBloodBankStaff,
   updateUserStatus,
   updateUserRole
 };

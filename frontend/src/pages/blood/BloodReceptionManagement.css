@@ -1,0 +1,222 @@
+.blood-reception-page {
+  padding: 24px;
+  color: #172b4d;
+  background: #f6f8fb;
+  min-height: 100%;
+}
+
+.blood-reception-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.blood-reception-header h1 {
+  margin: 0 0 6px;
+  font-size: 25px;
+}
+
+.blood-reception-header p {
+  margin: 0;
+  color: #64748b;
+}
+
+.br-form {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.br-section {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.br-section h2 {
+  margin: 0 0 20px;
+  font-size: 18px;
+}
+
+.br-section h3 {
+  margin-top: 0;
+  font-size: 16px;
+}
+
+.br-section h4 {
+  margin: 0 0 16px;
+  font-size: 14px;
+}
+
+.br-section label {
+  display: block;
+  margin: 12px 0 7px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.br-section input:not([type="checkbox"]),
+.br-section select,
+.br-section textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b4d;
+  font: inherit;
+}
+
+.br-section input:focus,
+.br-section select:focus,
+.br-section textarea:focus {
+  outline: none;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+
+.br-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.br-supply-summary {
+  margin-top: 16px;
+  padding: 14px;
+  background: #f8fafc;
+  border-radius: 8px;
+}
+
+.br-supply-summary p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.br-item-card {
+  border: 1px solid #dbe4ee;
+  border-radius: 10px;
+  padding: 18px;
+  margin-top: 16px;
+}
+
+.br-unit-card {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.br-checkbox-row {
+  display: flex !important;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-items: center;
+  margin: 16px 0 !important;
+}
+
+.br-checkbox-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.br-checkbox-row input {
+  accent-color: #0f766e;
+}
+
+.br-muted {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.br-refresh-button,
+.br-submit-row button {
+  border: none;
+  border-radius: 7px;
+  padding: 11px 18px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.br-refresh-button {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.br-submit-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.br-submit-row p {
+  color: #475569;
+  font-size: 13px;
+}
+
+.br-submit-row button {
+  background: #0f766e;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.br-submit-row button:hover {
+  background: #115e59;
+}
+
+.br-submit-row button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.br-alert {
+  padding: 13px 16px;
+  border-radius: 8px;
+  margin-bottom: 18px;
+  font-size: 14px;
+}
+
+.br-error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.br-success {
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+@media (max-width: 700px) {
+  .blood-reception-page {
+    padding: 14px;
+  }
+
+  .blood-reception-header,
+  .br-submit-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .br-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .br-submit-row button {
+    width: 100%;
+  }
+}

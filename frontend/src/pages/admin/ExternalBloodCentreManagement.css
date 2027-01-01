@@ -1,0 +1,519 @@
+.external-centre-page {
+  padding: 24px;
+  color: #172b4d;
+  background: #f5f7fa;
+  min-height: 100%;
+}
+
+.external-centre-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.external-centre-header h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.external-centre-header p {
+  margin: 0;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.external-centre-card {
+  background: #ffffff;
+  border: 1px solid #e5eaf0;
+  border-radius: 12px;
+  padding: 22px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.external-centre-card h2 {
+  margin: 0 0 18px;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.external-centre-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(2, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.external-centre-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.external-centre-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.external-centre-form-group.full-width {
+  grid-column: 1 / -1;
+}
+
+.external-centre-form-group label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.external-centre-form input,
+.external-centre-form select,
+.external-centre-form textarea,
+.external-centre-filters input,
+.external-centre-filters select,
+.external-centre-remarks {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #d8e0e9;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #172b4d;
+  font-size: 14px;
+  outline: none;
+}
+
+.external-centre-form input:focus,
+.external-centre-form select:focus,
+.external-centre-form textarea:focus,
+.external-centre-filters input:focus,
+.external-centre-filters select:focus,
+.external-centre-remarks:focus {
+  border-color: #0d9488;
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+}
+
+.external-centre-form textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+
+.external-centre-address-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.external-centre-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.external-centre-btn {
+  border: 0;
+  border-radius: 7px;
+  padding: 10px 15px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.external-centre-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.external-centre-btn-primary {
+  background: #0f766e;
+  color: #ffffff;
+}
+
+.external-centre-btn-primary:hover:not(:disabled) {
+  background: #115e59;
+}
+
+.external-centre-btn-secondary {
+  background: #e9eef5;
+  color: #334155;
+}
+
+.external-centre-btn-secondary:hover:not(:disabled) {
+  background: #dce4ed;
+}
+
+.external-centre-btn-success {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.external-centre-btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.external-centre-btn-warning {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.external-centre-alert {
+  padding: 12px 15px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.external-centre-alert-error {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
+.external-centre-alert-success {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.external-centre-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.external-centre-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 850px;
+}
+
+.external-centre-table th,
+.external-centre-table td {
+  padding: 13px 12px;
+  border-bottom: 1px solid #edf0f4;
+  text-align: left;
+  vertical-align: top;
+  font-size: 13px;
+}
+
+.external-centre-table th {
+  background: #f8fafc;
+  color: #475569;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.external-centre-table td {
+  color: #334155;
+}
+
+.external-centre-table tr:hover td {
+  background: #fbfdff;
+}
+
+.external-centre-status {
+  display: inline-block;
+  padding: 5px 9px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.external-centre-status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.external-centre-status-verified {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.external-centre-status-rejected,
+.external-centre-status-expired {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.external-centre-status-active {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.external-centre-status-inactive {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.external-centre-empty {
+  padding: 28px;
+  text-align: center;
+  color: #64748b;
+  font-size: 14px;
+}
+
+.external-centre-loading {
+  padding: 24px;
+  text-align: center;
+  color: #64748b;
+}
+
+.external-centre-remarks {
+  min-width: 150px;
+  min-height: 65px;
+  resize: vertical;
+  margin-bottom: 8px;
+}
+
+@media (max-width: 768px) {
+  .external-centre-page {
+    padding: 16px;
+  }
+
+  .external-centre-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .external-centre-filters,
+  .external-centre-form,
+  .external-centre-address-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .external-centre-form-group.full-width {
+    grid-column: auto;
+  }
+
+  .external-centre-card {
+    padding: 16px;
+  }
+}
+
+/* External Blood Centre Registration Form - Layout Fix */
+
+.external-centre-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 22px;
+  margin-top: 22px;
+}
+
+.external-centre-form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.external-centre-form-grid input {
+  width: 100%;
+  min-height: 42px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #d8e0e9;
+  border-radius: 7px;
+  background: #fff;
+  color: #172b4d;
+  font-size: 14px;
+}
+
+.external-centre-form-grid input:focus {
+  outline: none;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.1);
+}
+
+.external-centre-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.external-centre-secondary-btn,
+.external-centre-primary-btn {
+  padding: 11px 18px;
+  border: none;
+  border-radius: 7px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.external-centre-secondary-btn {
+  background: #e9eef5;
+  color: #334155;
+}
+
+.external-centre-primary-btn {
+  background: #0f766e;
+  color: #fff;
+}
+
+.external-centre-primary-btn:hover {
+  background: #115e59;
+}
+
+.external-centre-primary-btn:disabled,
+.external-centre-secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 700px) {
+  .external-centre-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .external-centre-form-actions {
+    justify-content: stretch;
+    flex-direction: column;
+  }
+}
+
+/* External Blood Centre - Registered Table Improvements */
+
+.external-centre-table {
+  width: 100%;
+  min-width: 1100px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.external-centre-table th,
+.external-centre-table td {
+  padding: 15px 12px;
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.external-centre-table th:nth-child(1) {
+  width: 17%;
+}
+
+.external-centre-table th:nth-child(2) {
+  width: 16%;
+}
+
+.external-centre-table th:nth-child(3) {
+  width: 23%;
+}
+
+.external-centre-table th:nth-child(4) {
+  width: 12%;
+}
+
+.external-centre-table th:nth-child(5) {
+  width: 11%;
+}
+
+.external-centre-table th:nth-child(6) {
+  width: 8%;
+}
+
+.external-centre-table th:nth-child(7) {
+  width: 13%;
+}
+
+/* Separate centre name and address */
+.external-centre-table td strong {
+  display: block;
+  margin-bottom: 5px;
+  line-height: 1.4;
+}
+
+.external-centre-table td small {
+  display: block;
+  margin-top: 5px;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* Separate registration and licence numbers */
+.external-centre-table td:nth-child(2) span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.external-centre-table td:nth-child(2) small {
+  margin-top: 7px;
+}
+
+/* Contact details */
+.external-centre-table td:nth-child(3) span {
+  display: block;
+  font-weight: 600;
+}
+
+.external-centre-table td:nth-child(3) small {
+  overflow-wrap: anywhere;
+}
+
+/* Actions */
+.external-centre-table td:last-child {
+  min-width: 0;
+}
+
+.external-centre-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 9px;
+}
+
+.external-centre-actions textarea {
+  width: 100%;
+  min-height: 65px;
+  box-sizing: border-box;
+  padding: 9px;
+  border: 1px solid #d8e0e9;
+  border-radius: 7px;
+  resize: vertical;
+  font-size: 12px;
+}
+
+.external-centre-actions button {
+  align-self: flex-start;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.external-centre-actions button.reject {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.external-centre-actions button.external-centre-toggle {
+  background: #e9eef5;
+  color: #334155;
+}
+
+.external-centre-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+  .external-centre-table {
+    min-width: 1100px;
+  }
+}

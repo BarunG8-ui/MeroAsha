@@ -21,6 +21,31 @@ const bloodRequestSchema = new mongoose.Schema(
       required: true,
     },
 
+    doctorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Doctor",
+      default: null,
+    },
+
+    appointmentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Appointment",
+      default: null,
+    },
+
+    requestSource: {
+      type: String,
+      enum: ["PATIENT", "DOCTOR"],
+      default: "PATIENT",
+      required: true,
+    },
+
+    clinicalIndication: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
     bloodGroup: {
       type: String,
       required: true,
@@ -75,6 +100,11 @@ const bloodRequestSchema = new mongoose.Schema(
       default: null,
     },
 
+    transfusionDate: {
+      type: Date,
+      default: null,
+    },
+
     status: {
       type: String,
       enum: [
@@ -97,6 +127,23 @@ const bloodRequestSchema = new mongoose.Schema(
     approvedAt: {
       type: Date,
       default: null,
+    },
+
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
+    reviewedAt: {
+      type: Date,
+      default: null,
+    },
+
+    reviewRemarks: {
+      type: String,
+      trim: true,
+      default: "",
     },
 
     fulfilledAt: {

@@ -407,6 +407,38 @@
   background: #d1fae5;
 }
 
+.delete-btn {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.delete-btn:hover {
+  background: #fecaca;
+}
+
+.blood-stock-status.pending {
+  color: #92400e;
+  background: #fef3c7;
+}
+
+.blood-stock-status.passed,
+.blood-stock-status.accepted {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.blood-stock-status.failed,
+.blood-stock-status.rejected,
+.blood-stock-status.expired {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.blood-stock-status.screening {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
 /* EMPTY STATES */
 
 .blood-empty {

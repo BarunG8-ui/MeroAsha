@@ -1,11 +1,40 @@
 
-import { Outlet, NavLink } from "react-router-dom";
+import { Outlet, NavLink, useLocation } from "react-router-dom";
+import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useNotifications } from "../context/NotificationContext";
 
 function ProtectedLayout() {
   const { user, logout } = useAuth();
   const { unreadCount } = useNotifications();
+
+  const location = useLocation();
+
+  const [expandedMenus, setExpandedMenus] = useState(() => {
+    try {
+      return JSON.parse(
+        sessionStorage.getItem("meroasha_expanded_menus") || "{}"
+      );
+    } catch {
+      return {};
+    }
+  });
+
+  const toggleMenu = (menuName) => {
+    setExpandedMenus((previous) => {
+      const updated = {
+        ...previous,
+        [menuName]: !previous[menuName],
+      };
+
+      sessionStorage.setItem(
+        "meroasha_expanded_menus",
+        JSON.stringify(updated)
+      );
+
+      return updated;
+    });
+  };
 
   // Normalize role to avoid lowercase/uppercase mismatches.
   const role = String(user?.role || "").toUpperCase();
@@ -40,6 +69,7 @@ function ProtectedLayout() {
     { label: "Prescriptions", path: "/doctor/prescriptions", icon: "□" },
     { label: "Laboratory Requests", path: "/doctor/lab-requests", icon: "⌁" },
     { label: "Laboratory Reports", path: "/doctor/lab-reports", icon: "▤" },
+    { label: "Blood Requisitions", path: "/doctor/blood-requisitions", icon: "🩸" },
   ];
 
   // ============================================================
@@ -62,6 +92,26 @@ function ProtectedLayout() {
     {
       label: "Blood Bank Dashboard",
       path: "/blood/dashboard",
+      icon: "🩸",
+    },
+    {
+      label: "Blood Requisitions",
+      path: "/blood/requisitions",
+      icon: "📋",
+    },
+    {
+      label: "Blood Supply Management",
+      path: "/blood/supplies",
+      icon: "🚚",
+    },
+    {
+      label: "Blood Reception",
+      path: "/blood/reception",
+      icon: "📥",
+    },
+    {
+      label: "Blood Issues",
+      path: "/blood/issues",
       icon: "🩸",
     },
   ];
@@ -109,64 +159,158 @@ function ProtectedLayout() {
       icon: "♙",
     },
     {
-      label: "Doctors",
-      path: "/admin/doctors",
+      label: "Patient Management",
       icon: "♙",
+      children: [
+        {
+          label: "All Patients",
+          path: "/admin/patients",
+        },
+        {
+          label: "Patient Records",
+          path: "/admin/patients",
+        },
+      ],
     },
     {
-      label: "Credential Verification",
-      path: "/admin/doctor-credentials",
-      icon: "✓",
+      label: "Doctor Management",
+      icon: "♙",
+      children: [
+        {
+          label: "All Doctors",
+          path: "/admin/doctors",
+        },
+        {
+          label: "Add Doctor",
+          path: "/admin/doctors",
+        },
+        {
+          label: "Doctor Schedules",
+          path: "/admin/appointments",
+        },
+        {
+          label: "Credential Verification",
+          path: "/admin/doctor-credentials",
+        },
+      ],
     },
     {
-      label: "Nurses",
-      path: "/admin/nurses",
+      label: "Nurse Management",
       icon: "♧",
+      children: [
+        {
+          label: "All Nurses",
+          path: "/admin/nurses",
+        },
+        {
+          label: "Add Nurse",
+          path: "/admin/nurses",
+        },
+        {
+          label: "Nurse Assignments",
+          path: "/admin/nurses",
+        },
+      ],
     },
     {
-      label: "Pharmacy Management",
-      path: "/admin/pharmacy",
-      icon: "⚕",
-    },
-    {
-      label: "Patients",
-      path: "/admin/patients",
-      icon: "♙",
-    },
-    {
-      label: "Appointments",
+      label: "Appointment Management",
       path: "/admin/appointments",
       icon: "▣",
     },
     {
-      label: "Departments",
+      label: "Department Management",
       path: "/admin/departments",
       icon: "▤",
     },
     {
-      label: "Laboratory Tests",
-      path: "/admin/lab-tests",
+      label: "Laboratory Management",
       icon: "♢",
+      children: [
+        {
+          label: "Laboratory Tests",
+          path: "/admin/lab-tests",
+        },
+      ],
     },
     {
-      label: "Blood Bank Dashboard",
-      path: "/blood/dashboard",
+      label: "Pharmacy Management",
+      icon: "⚕",
+      children: [
+        {
+          label: "Pharmacy Staff",
+          path: "/admin/pharmacy",
+        },
+        {
+          label: "Pharmacy Inventory",
+          path: "/admin/pharmacy-inventory",
+        },
+        {
+          label: "Pharmacy POS",
+          path: "/pharmacy/pos",
+        },
+        {
+          label: "Supplier Management",
+          path: "/pharmacy/suppliers",
+        },
+        {
+          label: "Purchase Orders",
+          path: "/pharmacy/purchases",
+        },
+        {
+          label: "Invoice Management",
+          path: "/pharmacy/invoices",
+        },
+        {
+          label: "Sales Reports",
+          path: "/pharmacy/reports",
+        },
+      ],
+    },
+    {
+      label: "Blood Management",
       icon: "🩸",
-    },
-    {
-      label: "Pharmacy Inventory",
-      path: "/admin/pharmacy-inventory",
-      icon: "▤",
-    },
-    {
-      label: "Supplier Management",
-      path: "/pharmacy/suppliers",
-      icon: "▣",
-    },
-    {
-      label: "Invoice Management",
-      path: "/pharmacy/invoices",
-      icon: "▧",
+      children: [
+        {
+          label: "Blood Bank Dashboard",
+          path: "/blood/dashboard",
+        },
+        {
+          label: "Blood Inventory",
+          path: "/blood/dashboard",
+        },
+        {
+          label: "Blood Donations",
+          path: "/blood/dashboard",
+        },
+        {
+          label: "Blood Dashboard",
+          path: "/blood/dashboard",
+        },
+        {
+          label: "Blood Requisitions",
+          path: "/blood/requisitions",
+        },
+        {
+          label: "Blood Supply Management",
+          path: "/blood/supplies",
+        },
+        {
+          label: "Blood Issues",
+          path: "/blood/issues",
+        },
+        {
+          label: "Blood Reports",
+          path: "/blood/dashboard",
+        },
+        {
+          label: "Blood Bank Staff",
+          path: "/admin/blood-bank-staff",
+        },
+        {
+          label: "External Blood Centres",
+          path: "/admin/external-blood-centres",
+        },
+      ],
     },
     {
       label: "Reports",
@@ -258,22 +402,67 @@ function ProtectedLayout() {
         </div>
 
         <nav className="sidebar-navigation">
-          {navigation.map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              end={item.path.endsWith("/dashboard")}
-              className={({ isActive }) =>
-                `sidebar-link ${isActive ? "active" : ""}`
-              }
-            >
-              <span className="sidebar-icon">
-                {item.icon}
-              </span>
+          {navigation.map((item) => {
+            if (item.children) {
+              const isChildActive = item.children.some(
+                (child) => location.pathname === child.path
+              );
 
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+              const isExpanded =
+                expandedMenus[item.label] || isChildActive;
+
+              return (
+                <div className="sidebar-menu-group" key={item.label}>
+                  <button
+                    type="button"
+                    className={`sidebar-link sidebar-menu-toggle ${
+                      isChildActive ? "active" : ""
+                    }`}
+                    onClick={() => toggleMenu(item.label)}
+                    aria-expanded={isExpanded}
+                  >
+                    <span className="sidebar-icon">{item.icon}</span>
+                    <span className="sidebar-menu-label">{item.label}</span>
+                    <span className="sidebar-chevron">
+                      {isExpanded ? "⌄" : "›"}
+                    </span>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="sidebar-submenu">
+                      {item.children.map((child, index) => (
+                        <NavLink
+                          key={`${child.label}-${index}`}
+                          to={child.path}
+                          className={({ isActive }) =>
+                            `sidebar-link sidebar-submenu-link ${
+                              isActive ? "active" : ""
+                            }`
+                          }
+                        >
+                          <span>{child.label}</span>
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                end={item.path.endsWith("/dashboard")}
+                className={({ isActive }) =>
+                  `sidebar-link ${isActive ? "active" : ""}`
+                }
+              >
+                <span className="sidebar-icon">{item.icon}</span>
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
         </nav>
 
         {/* SIDEBAR BOTTOM */}

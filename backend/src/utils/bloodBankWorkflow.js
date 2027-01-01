@@ -1,7 +1,56 @@
 const { randomUUID } = require("node:crypto");
+const InvoiceCounter = require("../models/InvoiceCounter");
 
 const createBloodRecordId = (prefix) =>
   `${prefix}-${randomUUID().replaceAll("-", "").toUpperCase()}`;
+
+const createWithSequentialBloodRequestId = async (
+  Model,
+  field,
+  document,
+  maxAttempts = 5
+) => {
+  const year = new Date().getFullYear();
+  const counterKey = `blood-request-${year}`;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const counter = await InvoiceCounter.findOneAndUpdate(
+        { counterKey },
+        { $inc: { sequence: 1 } },
+        {
+          new: true,
+          upsert: true,
+          setDefaultsOnInsert: true,
+        }
+      );
+
+      const requestId = `BR-${year}-${String(counter.sequence).padStart(5, "0")}`;
+
+      return await Model.create({
+        ...document,
+        [field]: requestId,
+      });
+    } catch (error) {
+      const duplicateField =
+        error.code === 11000 &&
+        (error.keyPattern?.[field] ||
+          error.keyValue?.[field] !== undefined);
+
+      const counterCreationRace =
+        error.code === 11000 &&
+        (error.keyPattern?.counterKey ||
+          error.keyValue?.counterKey !== undefined);
+
+      if (
+        (!duplicateField && !counterCreationRace) ||
+        attempt === maxAttempts - 1
+      ) {
+        throw error;
+      }
+    }
+  }
+};
 
 const createWithUniqueBloodRecordId = async (
   Model,
@@ -127,6 +176,7 @@ const validateIssueCreationStatus = (status) => {
 
 module.exports = {
   createBloodRecordId,
+  createWithSequentialBloodRequestId,
   createWithUniqueBloodRecordId,
   validateRequestStatusTransition,
   validateDonationStatusTransition,

@@ -242,25 +242,25 @@ function DoctorDashboard() {
           consultationData?.treatmentPlan || "",
 
         bloodPressure:
-          consultationData?.vitals?.bloodPressure || "",
+          consultationData?.vitalSigns?.bloodPressure || "",
 
         temperature:
-          consultationData?.vitals?.temperature || "",
+          consultationData?.vitalSigns?.temperature || "",
 
         heartRate:
-          consultationData?.vitals?.heartRate || "",
+          consultationData?.vitalSigns?.heartRate || "",
 
         respiratoryRate:
-          consultationData?.vitals?.respiratoryRate || "",
+          consultationData?.vitalSigns?.respiratoryRate || "",
 
         oxygenSaturation:
-          consultationData?.vitals?.oxygenSaturation || "",
+          consultationData?.vitalSigns?.oxygenSaturation || "",
 
         weight:
-          consultationData?.vitals?.weight || "",
+          consultationData?.vitalSigns?.weight || "",
 
         height:
-          consultationData?.vitals?.height || "",
+          consultationData?.vitalSigns?.height || "",
       });
     } catch (err) {
       console.error("Consultation loading error:", err);
@@ -316,25 +316,25 @@ function DoctorDashboard() {
             existing?.treatmentPlan || "",
 
           bloodPressure:
-            existing?.vitals?.bloodPressure || "",
+            existing?.vitalSigns?.bloodPressure || "",
 
           temperature:
-            existing?.vitals?.temperature || "",
+            existing?.vitalSigns?.temperature || "",
 
           heartRate:
-            existing?.vitals?.heartRate || "",
+            existing?.vitalSigns?.heartRate || "",
 
           respiratoryRate:
-            existing?.vitals?.respiratoryRate || "",
+            existing?.vitalSigns?.respiratoryRate || "",
 
           oxygenSaturation:
-            existing?.vitals?.oxygenSaturation || "",
+            existing?.vitalSigns?.oxygenSaturation || "",
 
           weight:
-            existing?.vitals?.weight || "",
+            existing?.vitalSigns?.weight || "",
 
           height:
-            existing?.vitals?.height || "",
+            existing?.vitalSigns?.height || "",
         });
 
         setSuccess("Existing consultation loaded.");

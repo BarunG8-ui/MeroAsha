@@ -206,7 +206,13 @@ const issueBlood = async (req, res, next) => {
     });
 
     const populatedIssue = await BloodIssue.findById(issueId)
-      .populate("patientId")
+      .populate({
+        path: "patientId",
+        populate: {
+          path: "userId",
+          select: "name email",
+        },
+      })
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId");
@@ -245,6 +251,7 @@ const getBloodIssues = async (req, res, next) => {
       bloodGroup,
       componentType,
       status,
+      bloodRequestId,
     } = req.query;
 
     const pagination = parsePagination(req.query, {
@@ -259,6 +266,17 @@ const getBloodIssues = async (req, res, next) => {
     }
 
     const filter = {};
+
+    if (bloodRequestId) {
+      if (!mongoose.Types.ObjectId.isValid(bloodRequestId)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid blood request ID.",
+        });
+      }
+
+      filter.bloodRequestId = bloodRequestId;
+    }
 
     const allowedBloodGroups = [
       "A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-",
@@ -312,7 +330,13 @@ const getBloodIssues = async (req, res, next) => {
     }
 
     let query = BloodIssue.find(filter)
-      .populate("patientId")
+      .populate({
+        path: "patientId",
+        populate: {
+          path: "userId",
+          select: "name email",
+        },
+      })
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId")
@@ -477,7 +501,13 @@ const getMyBloodIssues = async (req, res, next) => {
 const getBloodIssueById = async (req, res, next) => {
   try {
     const issue = await BloodIssue.findById(req.params.id)
-      .populate("patientId")
+      .populate({
+        path: "patientId",
+        populate: {
+          path: "userId",
+          select: "name email",
+        },
+      })
       .populate("bloodRequestId")
       .populate("issuedBy", "name email role")
       .populate("allocations.inventoryId");

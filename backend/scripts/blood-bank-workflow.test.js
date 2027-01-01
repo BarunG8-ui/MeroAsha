@@ -144,6 +144,44 @@ test("Blood Bank Phase 11.1 security and integrity", async (t) => {
     assert.equal(checkRole(queueRole, "DOCTOR").response.statusCode, 403);
   });
 
+
+await t.test("doctor requisition routes are accessible only to doctors", () => {
+  const doctorRoutes = [
+    { method: "post", path: "/doctor" },
+    { method: "get", path: "/doctor/my" },
+    { method: "get", path: "/doctor/:id" },
+  ];
+
+  for (const route of doctorRoutes) {
+    const doctorRole = routeRoleMiddleware(route.method, route.path);
+
+    assert.ok(
+      doctorRole,
+      `${route.method.toUpperCase()} ${route.path} must exist`
+    );
+
+    assert.equal(
+      checkRole(doctorRole, "DOCTOR").continued,
+      true
+    );
+
+    assert.equal(
+      checkRole(doctorRole, "PATIENT").response.statusCode,
+      403
+    );
+
+    assert.equal(
+      checkRole(doctorRole, "BLOOD_BANK_STAFF").response.statusCode,
+      403
+    );
+
+    assert.equal(
+      checkRole(doctorRole, "ADMIN").response.statusCode,
+      403
+    );
+  }
+});
+
   for (const role of ["BLOOD_BANK_STAFF", "ADMIN"]) {
     await t.test(`${role} can retrieve an authorized request`, async (t) => {
       const originalFindById = BloodRequest.findById;
@@ -206,6 +244,116 @@ test("Blood Bank Phase 11.1 security and integrity", async (t) => {
 
     assert.equal(response.statusCode, 400);
     assert.equal(saved, false);
+  });
+
+  await t.test("doctor requisition approval requires review remarks", async (t) => {
+    const originalRequestFindById = BloodRequest.findById;
+    const originalIssueFind = BloodIssue.find;
+
+    t.after(() => {
+      BloodRequest.findById = originalRequestFindById;
+      BloodIssue.find = originalIssueFind;
+    });
+
+    let saved = false;
+
+    BloodRequest.findById = async () => ({
+      _id: "request-doctor-a",
+      requestSource: "DOCTOR",
+      status: "REQUESTED",
+      unitsRequired: 2,
+      save: async () => {
+        saved = true;
+      },
+    });
+
+    BloodIssue.find = () => ({
+      select: async () => [],
+    });
+
+    const response = makeResponse();
+
+    await bloodRequestController.updateBloodRequestStatus(
+      {
+        params: { id: "request-doctor-a" },
+        body: { status: "APPROVED" },
+        user: { userId: "staff-a" },
+      },
+      response,
+      (error) => assert.fail(error)
+    );
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(saved, false);
+  });
+
+  await t.test("doctor requisition approval records reviewer and remarks", async (t) => {
+    const originalRequestFindById = BloodRequest.findById;
+    const originalIssueFind = BloodIssue.find;
+
+    t.after(() => {
+      BloodRequest.findById = originalRequestFindById;
+      BloodIssue.find = originalIssueFind;
+    });
+
+    const request = {
+      _id: "request-doctor-b",
+      requestSource: "DOCTOR",
+      status: "REQUESTED",
+      unitsRequired: 2,
+      save: async () => {},
+    };
+
+    let findCallCount = 0;
+
+    BloodRequest.findById = () => {
+      findCallCount += 1;
+
+      if (findCallCount === 1) {
+        return Promise.resolve(request);
+      }
+
+      return {
+        populate() {
+          return this;
+        },
+        then(resolve) {
+          resolve(request);
+        },
+      };
+    };
+
+    BloodIssue.find = () => ({
+      select: async () => [],
+    });
+
+    const response = makeResponse();
+
+    await bloodRequestController.updateBloodRequestStatus(
+      {
+        params: { id: "request-doctor-b" },
+        body: {
+          status: "APPROVED",
+          reviewRemarks: "Clinical documentation reviewed.",
+        },
+        user: { userId: "staff-b" },
+        app: {
+          get: () => ({
+            to: () => ({
+              emit: () => {},
+            }),
+          }),
+        },
+      },
+      response,
+      (error) => assert.fail(error)
+    );
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(request.status, "APPROVED");
+    assert.equal(String(request.reviewedBy), "staff-b");
+    assert.ok(request.reviewedAt instanceof Date);
+    assert.equal(request.reviewRemarks, "Clinical documentation reviewed.");
   });
 
   await t.test("request and donation transition rules reject invalid changes", () => {

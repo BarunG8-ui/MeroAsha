@@ -58,6 +58,7 @@ import DoctorLabRequestForm from "./pages/doctor/DoctorLabRequestForm";
 
 import Consultation from "./pages/doctor/Consultation";
 import DoctorModulePage from "./pages/doctor/DoctorModulePage";
+import DoctorBloodRequisitions from "./pages/doctor/DoctorBloodRequisitions";
 
 // ============================================================
 // ADMIN PAGES
@@ -71,9 +72,11 @@ import DoctorManagement from "./pages/admin/doctor/DoctorManagement";
 import DoctorCredentialReview from "./pages/admin/DoctorCredentialReview";
 import NurseManagement from "./pages/admin/nurse/NurseManagement";
 import PharmacyManagement from "./pages/admin/pharmacy/PharmacyManagement";
+import BloodBankStaffManagement from "./pages/admin/BloodBankStaffManagement";
 import PatientManagement from "./pages/admin/PatientManagement";
 import AppointmentManagement from "./pages/admin/AppointmentManagement";
 import AdminLabTests from "./pages/admin/AdminLabTests";
+import ExternalBloodCentreManagement from "./pages/admin/ExternalBloodCentreManagement";
 
 // ============================================================
 // STAFF PAGES
@@ -86,6 +89,10 @@ import MedicalRecordManagement from "./pages/staff/MedicalRecordManagement";
 // ============================================================
 
 import BloodBankDashboard from "./pages/blood/BloodBankDashboard";
+import BloodRequisitionManagement from "./pages/blood/BloodRequisitionManagement";
+import BloodIssueHistory from "./pages/blood/BloodIssueHistory";
+import BloodSupplyManagement from "./pages/blood/BloodSupplyManagement";
+import BloodReceptionManagement from "./pages/blood/BloodReceptionManagement";
 import PharmacyDashboard from "./pages/pharmacy/PharmacyDashboard";
 import PharmacySalesReport from "./pages/pharmacy/PharmacySalesReport";
 import PharmacyLogin from "./pages/pharmacy/PharmacyLogin";
@@ -309,6 +316,26 @@ function App() {
               element={<BloodBankDashboard />}
             />
 
+            <Route
+              path="/blood/requisitions"
+              element={<BloodRequisitionManagement />}
+            />
+
+            <Route
+              path="/blood/supplies"
+              element={<BloodSupplyManagement />}
+            />
+
+            <Route
+              path="/blood/reception"
+              element={<BloodReceptionManagement />}
+            />
+
+            <Route
+              path="/blood/issues"
+              element={<BloodIssueHistory />}
+            />
+
             {/* Short URL redirect */}
 
             <Route
@@ -395,6 +422,11 @@ function App() {
             <Route
               path="/doctor/lab-reports"
               element={<DoctorLabReports />}
+            />
+
+            <Route
+              path="/doctor/blood-requisitions"
+              element={<DoctorBloodRequisitions />}
             />
 
           </Route>
@@ -516,6 +548,11 @@ function App() {
             />
 
             <Route
+              path="/admin/blood-bank-staff"
+              element={<BloodBankStaffManagement />}
+            />
+
+            <Route
               path="/admin/patients"
               element={<PatientManagement />}
             />
@@ -528,6 +565,11 @@ function App() {
             <Route
               path="/admin/lab-tests"
               element={<AdminLabTests />}
+            />
+
+            <Route
+              path="/admin/external-blood-centres"
+              element={<ExternalBloodCentreManagement />}
             />
 
             <Route

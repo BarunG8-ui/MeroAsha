@@ -1,7 +1,11 @@
+
 const express = require("express");
 
 const {
   createBloodRequest,
+  createDoctorBloodRequisition,
+  getMyDoctorBloodRequisitions,
+  getDoctorBloodRequisitionById,
   getBloodRequests,
   getMyBloodRequests,
   getBloodRequestById,
@@ -14,10 +18,38 @@ const { authorizeRoles } = require("../middleware/role.middleware");
 const router = express.Router();
 
 // ============================================================
-// PATIENT
+// DOCTOR BLOOD REQUISITIONS
 // ============================================================
 
-// Patient creates a blood request for their own profile
+// Doctor submits a clinical blood requisition
+router.post(
+  "/doctor",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  createDoctorBloodRequisition
+);
+
+// Doctor views their own requisition history
+router.get(
+  "/doctor/my",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  getMyDoctorBloodRequisitions
+);
+
+// Doctor views one of their own requisitions
+router.get(
+  "/doctor/:id",
+  authenticate,
+  authorizeRoles("DOCTOR"),
+  getDoctorBloodRequisitionById
+);
+
+// ============================================================
+// PATIENT BLOOD REQUESTS
+// ============================================================
+
+// Patient creates a blood request
 router.post(
   "/",
   authenticate,
@@ -37,7 +69,7 @@ router.get(
 // BLOOD BANK STAFF / ADMIN
 // ============================================================
 
-// Blood Bank staff and administrators view all requests
+// Staff and administrators view all requests
 router.get(
   "/",
   authenticate,

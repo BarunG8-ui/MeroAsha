@@ -22,6 +22,9 @@ function Dashboard() {
     case "ADMIN":
       return <Navigate to="/admin/users" replace />;
 
+    case "BLOOD_BANK_STAFF":
+      return <Navigate to="/blood/dashboard" replace />;
+
     default:
       return (
         <div
