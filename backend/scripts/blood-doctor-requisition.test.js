@@ -9,6 +9,7 @@ const {
 const Patient = require("../src/models/Patient");
 const Appointment = require("../src/models/Appointment");
 const BloodRequest = require("../src/models/BloodRequest");
+const InvoiceCounter = require("../src/models/InvoiceCounter");
 
 function makeResponse() {
   return {
@@ -177,15 +178,22 @@ test("Doctor requisition rejects zero or fractional blood units", async () => {
 test("Doctor successfully submits a blood requisition", async (t) => {
   const originalPatientFindOne = Patient.findOne;
   const originalAppointmentFindOne = Appointment.findOne;
-  const BloodRequest = require("../src/models/BloodRequest");
+
   const originalBloodRequestCreate = BloodRequest.create;
   const originalBloodRequestFindById = BloodRequest.findById;
+
+  const originalCounterFindOneAndUpdate =
+    InvoiceCounter.findOneAndUpdate;
 
   t.after(() => {
     Patient.findOne = originalPatientFindOne;
     Appointment.findOne = originalAppointmentFindOne;
+
     BloodRequest.create = originalBloodRequestCreate;
     BloodRequest.findById = originalBloodRequestFindById;
+
+    InvoiceCounter.findOneAndUpdate =
+      originalCounterFindOneAndUpdate;
   });
 
   Patient.findOne = async () => ({
@@ -196,11 +204,18 @@ test("Doctor successfully submits a blood requisition", async (t) => {
     _id: "507f1f77bcf86cd799439012",
   });
 
+  // Mock sequential request counter.
+  InvoiceCounter.findOneAndUpdate = async () => ({
+    sequence: 2,
+  });
+
   let savedRequest;
 
   BloodRequest.create = async (document) => {
     savedRequest = document;
-    return { _id: "507f1f77bcf86cd799439015" };
+    return {
+      _id: "507f1f77bcf86cd799439015",
+    };
   };
 
   const populatedRequest = {
@@ -211,6 +226,7 @@ test("Doctor successfully submits a blood requisition", async (t) => {
     populate() {
       return this;
     },
+
     then(resolve) {
       resolve(populatedRequest);
     },
@@ -230,8 +246,7 @@ test("Doctor successfully submits a blood requisition", async (t) => {
         bloodGroup: "O+",
         componentType: "RED_CELLS",
         unitsRequired: 2,
-        urgency: "URGENT",
-        reason: "Planned surgery",
+        reason: "Clinical requirement",
         clinicalIndication: "Documented clinical indication",
       },
       app: {

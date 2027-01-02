@@ -5,6 +5,7 @@ const mongoose = require("mongoose");
 const BloodIssue = require("../src/models/BloodIssue");
 const BloodDonation = require("../src/models/BloodDonation");
 const BloodRequest = require("../src/models/BloodRequest");
+const InvoiceCounter = require("../src/models/InvoiceCounter");
 const bloodRequestController = require("../src/controllers/bloodRequest.controller");
 const bloodRequestRouter = require("../src/routes/bloodRequest.routes");
 const {
@@ -72,44 +73,73 @@ test("Blood Bank Phase 11.1 security and integrity", async (t) => {
     assert.equal(response.body.success, false);
   });
 
-  await t.test("request creation uses the authenticated patient's profile", async (t) => {
-    const originalCreate = BloodRequest.create;
-    const originalFindById = BloodRequest.findById;
-    t.after(() => {
-      BloodRequest.create = originalCreate;
-      BloodRequest.findById = originalFindById;
-    });
+  await t.test(
+    "request creation uses the authenticated patient's profile",
+    async (t) => {
+      const originalCreate = BloodRequest.create;
+      const originalFindById = BloodRequest.findById;
+      const originalCounterFindOneAndUpdate =
+        InvoiceCounter.findOneAndUpdate;
 
-    let createdDocument;
-    BloodRequest.create = async (document) => {
-      createdDocument = document;
-      return { _id: "request-a" };
-    };
-    BloodRequest.findById = () => ({
-      populate: () => ({
-        populate: async () => ({ _id: "request-a" }),
-      }),
-    });
+      t.after(() => {
+        BloodRequest.create = originalCreate;
+        BloodRequest.findById = originalFindById;
+        InvoiceCounter.findOneAndUpdate =
+          originalCounterFindOneAndUpdate;
+      });
 
-    const response = makeResponse();
-    await bloodRequestController.createBloodRequest(
-      {
-        user: { userId: "user-a", patientId: "patient-a", role: "PATIENT" },
-        body: {
-          bloodGroup: "A+",
-          componentType: "RED_CELLS",
-          unitsRequired: 1,
-          reason: "Surgery",
+      let createdDocument;
+
+      // Mock sequential request counter.
+      InvoiceCounter.findOneAndUpdate = async () => ({
+        sequence: 1,
+      });
+
+      // Mock blood request creation.
+      BloodRequest.create = async (document) => {
+        createdDocument = document;
+        return { _id: "request-a" };
+      };
+
+      // Mock populated request retrieval.
+      BloodRequest.findById = () => ({
+        populate: () => ({
+          populate: async () => ({ _id: "request-a" }),
+        }),
+      });
+
+      const response = makeResponse();
+
+      await bloodRequestController.createBloodRequest(
+        {
+          user: {
+            userId: "user-a",
+            patientId: "patient-a",
+            role: "PATIENT",
+          },
+          body: {
+            bloodGroup: "A+",
+            componentType: "RED_CELLS",
+            unitsRequired: 1,
+            reason: "Surgery",
+          },
+          app: {
+            get: () => ({
+              to: () => ({
+                emit: () => {},
+              }),
+            }),
+          },
         },
-        app: { get: () => ({ to: () => ({ emit: () => {} }) }) },
-      },
-      response,
-      (error) => assert.fail(error)
-    );
+        response,
+        (error) => assert.fail(error)
+      );
 
-    assert.equal(response.statusCode, 201);
-    assert.equal(createdDocument.patientId, "patient-a");
-  });
+      assert.equal(response.statusCode, 201);
+      assert.equal(createdDocument.patientId, "patient-a");
+      assert.equal(createdDocument.requestId.startsWith("BR-"), true);
+    }
+  );
 
   await t.test("a patient cannot retrieve another patient's request", async (t) => {
     const originalFindById = BloodRequest.findById;

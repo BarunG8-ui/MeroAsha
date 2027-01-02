@@ -187,26 +187,58 @@ test("External Blood Centre route authorization", async (t) => {
     assert.equal(response.statusCode, 403);
   });
 
-  await t.test("all centre routes require ADMIN authorization", () => {
-    const protectedRoutes = centreRouter.stack.filter(
-      (layer) => layer.route
+  await t.test("all centre routes require authentication and role authorization", () => {
+    const routes = centreRouter.stack.filter((layer) => layer.route);
+
+    const globalMiddleware = centreRouter.stack.filter(
+      (layer) => !layer.route
     );
-    const authorizationMiddleware = centreRouter.stack
-      .filter((layer) => !layer.route)
-      .find((layer) =>
-        layer.handle?.toString().includes("allowedRoles.includes")
-      );
 
-    assert.equal(protectedRoutes.length, 6);
-    assert.ok(authorizationMiddleware, "Expected ADMIN authorization middleware");
-  });
+    assert.equal(routes.length, 6);
+    assert.equal(globalMiddleware.length, 1);
+    assert.equal(globalMiddleware[0].handle.name, "authenticate");
 
-  await t.test("all centre routes are behind authentication and ADMIN authorization", () => {
-    const middleware = centreRouter.stack
-      .filter((layer) => !layer.route)
-      .map((layer) => layer.handle);
+    const expectedRoles = {
+      "GET /": ["ADMIN", "BLOOD_BANK_STAFF"],
+      "GET /:id": ["ADMIN", "BLOOD_BANK_STAFF"],
+      "POST /": ["ADMIN"],
+      "PATCH /:id": ["ADMIN"],
+      "PATCH /:id/verification": ["ADMIN"],
+      "PATCH /:id/status": ["ADMIN"],
+    };
 
-    assert.equal(middleware.length, 2);
+    for (const layer of routes) {
+      const method = Object.keys(layer.route.methods)[0].toUpperCase();
+      const key = `${method} ${layer.route.path}`;
+      const allowedRoles = expectedRoles[key];
+
+      assert.ok(allowedRoles, `Unexpected route: ${key}`);
+
+      const roleMiddleware = layer.route.stack[0].handle;
+
+      for (const role of ["ADMIN", "BLOOD_BANK_STAFF", "PATIENT"]) {
+        const response = makeResponse();
+        let continued = false;
+
+        roleMiddleware(
+          { user: { role } },
+          response,
+          () => {
+            continued = true;
+          }
+        );
+
+        assert.equal(
+          continued,
+          allowedRoles.includes(role),
+          `Incorrect authorization for ${role} on ${key}`
+        );
+
+        if (!allowedRoles.includes(role)) {
+          assert.equal(response.statusCode, 403);
+        }
+      }
+    }
   });
 });
 
